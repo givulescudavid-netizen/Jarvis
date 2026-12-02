@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026.12.02.4 — A softer, more natural glow when Jarvis talks
+- **No more hard pumping.** When Jarvis speaks, the hologram now glows with a slow, soft breathing and swells gently with the flow of its sentences, easing down in the pauses, instead of flashing up and down on every syllable.
+- The glow around the screen and the gold subtitles fade in and out smoothly with it.
+
 ## 2026.12.02.3 — Jarvis comes alive: flowing subtitles, weather, night mode and more
 - **Subtitles flow with the voice:** Jarvis's words light up one at a time as it says them.
 - **A briefing you can see:** while Jarvis briefs you, your meetings and the people who emailed float around the hologram as little tags.

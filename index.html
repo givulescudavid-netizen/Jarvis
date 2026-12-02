@@ -25,7 +25,7 @@ body{margin:0}
 body{background:var(--void);color:var(--ice);font-family:var(--f-body);font-size:16px;overflow-x:hidden;
   background-image:radial-gradient(ellipse 60% 55% at 50% 45%,rgba(210,130,30,.14),transparent 70%)}
 body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;
-  background:radial-gradient(circle at 50% 50%,rgba(255,184,77,calc(var(--voice,0) * .22)),transparent 55%);transition:background .08s linear}
+  background:radial-gradient(circle at 50% 50%,rgba(255,184,77,calc(var(--voice,0) * .22)),transparent 55%);transition:background .45s ease-out}
 body::after{content:"";position:fixed;inset:0;pointer-events:none;z-index:50;
   background:repeating-linear-gradient(0deg,rgba(255,255,255,.02) 0 1px,transparent 1px 3px)}
 /* floating particles drifting behind the whole dashboard */
@@ -120,7 +120,7 @@ ul.mkt.calm li .watch{margin-left:auto;font-family:var(--f-mono);font-size:.8em;
 .captions p{margin:0;transition:opacity .4s}
 .cap-you{font-family:var(--f-mono);font-size:1.02rem;color:var(--dim);letter-spacing:.04em}
 .cap-you:not(:empty)::before{content:"› "}
-.cap-j{font-size:1.3rem;line-height:1.4;color:var(--cyan);text-shadow:0 0 calc(12px + var(--voice,0) * 22px) rgba(255,184,77,calc(.4 + var(--voice,0) * .5));text-wrap:balance}
+.cap-j{font-size:1.3rem;line-height:1.4;color:var(--cyan);text-shadow:0 0 calc(12px + var(--voice,0) * 22px) rgba(255,184,77,calc(.4 + var(--voice,0) * .5));text-wrap:balance;transition:text-shadow .45s ease-out}
 .cap-j.sys{color:var(--amber);font-family:var(--f-mono);font-size:1rem;text-shadow:none}
 .captions.fade p{opacity:0}
 
@@ -523,7 +523,7 @@ const store = {
   get(k, d){ try{ const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; }catch{ return d; } },
   set(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch{} }
 };
-const VERSION = "2026.12.02.3";
+const VERSION = "2026.12.02.4";
 const REPO = "givulescudavid-netizen/Jarvis";
 
 /* ---------- diagnostics: a small rolling error log for bug reports (never stores keys) ---------- */
@@ -5096,7 +5096,7 @@ const t0 = performance.now();
 let energy = 0, spinBoost = 0, hue = 0;
 // Moods: a red-orange flash for a warning or error, a bright pulse when something new arrives (e.g. new email).
 // var, not let: orbMood can be called by messages shown before this part of the page has run.
-var moodAlert = 0, moodNew = 0;
+var moodAlert = 0, moodNew = 0, voiceSm = 0, talkSm = 0;
 function orbMood(kind){ if(kind === "alert") moodAlert = 1; else if(kind === "new") moodNew = 1; }
 // Assembly: on start-up (and on Initialize) the hologram swirls in from scattered dust.
 let asmStart = 0;
@@ -5178,12 +5178,19 @@ function getDial(W){
 document.fonts?.ready?.then(() => { dialCanvas = null; });
 let lastT = 0;
 function frame(now){
-  const t = (now - t0) / 1000, W = rc.width, C = W / 2, dt = Math.min(0.05, t - lastT); lastT = t;
+  const t = (now - t0) / 1000, W = rc.width, C = W / 2, dt = Math.max(0, Math.min(0.05, t - lastT)); lastT = t;
   const boot = reduce ? 1 : Math.min(1, Math.max(0, t - asmStart) / 2.4), ease = 1 - Math.pow(1 - boot, 3), loose = 1 - ease;
   const listening = mode === "listening" || (typeof awaiting !== "undefined" && awaiting);
   const mic = readMic();
-  const target = mode === "speaking" ? voiceLevel(now) : listening ? 0.2 + mic * 1.1 : mode === "thinking" ? 0.35 : 0.08 + mic * 0.4;
-  energy += (target - energy) * (mode === "speaking" ? 0.35 : 0.18);
+  // Speaking glow: not a pump. The voice is smoothed (quick-ish swell, slow fade), only part of the glow follows it,
+  // and the rest is a soft breathing with slow drift, so it glows like something alive rather than a meter.
+  const raw = mode === "speaking" ? voiceLevel(now) : 0;
+  voiceSm += (raw - voiceSm) * (1 - Math.exp(-dt / (raw > voiceSm ? 0.1 : 0.35)));
+  const breath = 0.5 + 0.5 * Math.sin(t * 1.35), drift = 0.5 + 0.3 * Math.sin(t * 0.83 + 1.7) + 0.2 * Math.sin(t * 2.21);
+  const target = mode === "speaking" ? 0.3 + 0.07 * breath + 0.05 * drift + voiceSm * 0.5
+    : listening ? 0.2 + mic * 1.1 : mode === "thinking" ? 0.35 : 0.08 + mic * 0.4;
+  const tau = target > energy ? (listening ? 0.12 : 0.15) : (listening ? 0.3 : 0.45);
+  energy += (target - energy) * (1 - Math.exp(-dt / tau));
   spinBoost += ((mode === "thinking" ? 4 : listening ? 1.6 : 1) - spinBoost) * 0.05;
   hue += ((listening ? 1 : 0) - hue) * 0.08;
   const T = reduce ? 0 : t * spinBoost, tt = reduce ? 0 : t;
@@ -5195,7 +5202,7 @@ function frame(now){
   const al = Math.min(1, moodAlert * 1.4);
   const gd = a => `rgba(255,${(184 + 48 * hue) * (1 - al) + 70 * al | 0},${(77 + 103 * hue) * (1 - al) + 40 * al | 0},${a})`;
   const dot = hue > 0.5 ? SPR.pale : SPR.gold;
-  const talk = mode === "speaking" ? energy : energy * 0.4;
+  talkSm += ((mode === "speaking" ? energy : energy * 0.4) - talkSm) * (1 - Math.exp(-dt / 0.35)); const talk = talkSm;   // eases out when Jarvis stops
   setHalo(talk);
 
   rg.setTransform(1, 0, 0, 1, 0, 0); rg.clearRect(0, 0, W, W);

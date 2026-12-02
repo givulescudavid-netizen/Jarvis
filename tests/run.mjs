@@ -2089,6 +2089,9 @@ console.log("Weather under the clock, subtitles that flow with the voice, night 
   const flow = await p.evaluate(() => { const c = document.getElementById("capJ"), w = [...c.querySelectorAll(".w")]; return { flow:c.classList.contains("flow"), lit:w.filter(x => x.classList.contains("lit")).length, all:w.length, text:c.textContent }; });
   check("subtitles appear word by word while Jarvis speaks", flow.flow && flow.lit > 0 && flow.lit < flow.all, JSON.stringify(flow));
   check("…and the words are all still there (nothing lost)", flow.text === LONG, flow.text);
+  // the glow while speaking swells gently instead of pumping on every syllable
+  const glow = await p.evaluate(async () => { const v = []; for(let i = 0; i < 40; i++){ if(/Speaking/.test(document.getElementById("mode").textContent)) v.push(+getComputedStyle(document.documentElement).getPropertyValue("--voice") || 0); await new Promise(r => setTimeout(r, 50)); } let step = 0; for(let i = 1; i < v.length; i++) step = Math.max(step, Math.abs(v[i] - v[i - 1])); return { step, max:Math.max(...v), v:v.join(",") }; });
+  check("speaking glow is soft: it glows, without hard up-and-down pumping", glow.max > 0.2 && glow.step <= 0.15, JSON.stringify(glow));
   await p.waitForFunction(() => !document.getElementById("capJ").classList.contains("flow"), null, { timeout:15000 }).catch(() => {});
   check("…when Jarvis is done, the whole sentence shows", !(await p.evaluate(() => document.getElementById("capJ").classList.contains("flow"))));
   await p.click("#gearBtn");
