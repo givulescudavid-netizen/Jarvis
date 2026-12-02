@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026.12.02.5 — Put Jarvis on your phone as an app
+- **Install Jarvis on your phone's home screen.** It opens full screen with its own icon, like any other app. On iPhone: open the link in Safari → Share → Add to Home Screen. On Android: open it in Chrome → Install.
+- **New in ⚙: "Jarvis on your phone"** with the steps for iPhone and Android, and what to set up on the phone (your API key and Connect Google; memories come along through the Jarvis Brain).
+- iPhones now get a proper home-screen icon and a full-screen look, and the computer-only buttons (pop-out window) are hidden on phones.
+- If listening isn't available on a phone, Jarvis now says what to do on that phone (use Safari on iPhone, Chrome on Android, or update the iPhone) instead of telling you to use your computer.
+
 ## 2026.12.02.4 — A softer, more natural glow when Jarvis talks
 - **No more hard pumping.** When Jarvis speaks, the hologram now glows with a slow, soft breathing and swells gently with the flow of its sentences, easing down in the pauses, instead of flashing up and down on every syllable.
 - The glow around the screen and the gold subtitles fade in and out smoothly with it.

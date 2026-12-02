@@ -11,6 +11,9 @@ My personal Iron Man–style voice assistant.
 
 Your API key and Google access are stored only in your own browser, never in this code.
 
+## On your phone
+Open the same link on your phone and add it to your home screen: **iPhone** Safari → Share → *Add to Home Screen*; **Android** Chrome → *Install*. Then open ⚙ on the phone, paste your API key and Connect Google (each device keeps its own settings). Full steps in ⚙ → *Jarvis on your phone*.
+
 ## Something broken or missing?
 Say **"Jarvis, log a bug: …"** or open ⚙ → **Report a problem** → **Send to GitHub**.
 A Claude session reviews reports every week and proposes fixes as pull requests for approval.
