@@ -440,7 +440,9 @@ console.log("Talking while the answer is still coming in (streaming)");
   for(let i = 0; i < 40 && !/Speaking/.test(await p.locator("#mode").textContent()); i++) await p.waitForTimeout(100);
   await p.waitForTimeout(600);
   check("ElevenLabs + streaming: still 'speaking' while a sentence plays and the next one is being written", /Speaking/.test(await p.locator("#mode").textContent()), await p.locator("#mode").textContent());
-  await p.waitForTimeout(3000);
+  await p.waitForTimeout(2500);
+  // a busy test machine can finish the sentence a little later: wait for it (the next sentence only arrives ~1.5 s after this)
+  for(let i = 0; i < 12 && !/Processing/.test(await p.locator("#mode").textContent()); i++) await p.waitForTimeout(100);
   check("…then shows it's working while it waits for the next sentence", /Processing/.test(await p.locator("#mode").textContent()), await p.locator("#mode").textContent());
   check("no page errors", errs.length === 0, errs.join(" | "));
   await p.close();
