@@ -3,6 +3,7 @@
 ## 2026.12.02.5 — Put Jarvis on your phone as an app
 - **Install Jarvis on your phone's home screen.** It opens full screen with its own icon, like any other app. On iPhone: open the link in Safari → Share → Add to Home Screen. On Android: open it in Chrome → Install.
 - **New in ⚙: "Jarvis on your phone"** with the steps for iPhone and Android, and what to set up on the phone (your API key and Connect Google; memories come along through the Jarvis Brain).
+- **New app icon to match the new look:** the gold particle hologram, used for the home-screen icon, the browser tab and the installed app.
 - iPhones now get a proper home-screen icon and a full-screen look, and the computer-only buttons (pop-out window) are hidden on phones.
 - If listening isn't available on a phone, Jarvis now says what to do on that phone (use Safari on iPhone, Chrome on Android, or update the iPhone) instead of telling you to use your computer.
 
