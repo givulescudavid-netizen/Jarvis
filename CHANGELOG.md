@@ -1,5 +1,17 @@
 # Changelog
 
+## 2026.12.02.4 — A softer, more natural glow when Jarvis talks
+- **No more hard pumping.** When Jarvis speaks, the hologram now glows with a slow, soft breathing and swells gently with the flow of its sentences, easing down in the pauses, instead of flashing up and down on every syllable.
+- The glow around the screen and the gold subtitles fade in and out smoothly with it.
+
+## 2026.12.02.3 — Jarvis comes alive: flowing subtitles, weather, night mode and more
+- **Subtitles flow with the voice:** Jarvis's words light up one at a time as it says them.
+- **A briefing you can see:** while Jarvis briefs you, your meetings and the people who emailed float around the hologram as little tags.
+- **Weather under the clock:** "−4° · Light snow · H −1° L −8°" with a gently floating icon. Set your city in ⚙ → Look & feel, or allow your location once when you press Initialize.
+- **Start-up read-out:** "NEURAL CORE… ONLINE / ALL SYSTEMS NOMINAL" types out under the hologram while it assembles.
+- **Night mode:** after 11 PM, or when nobody has touched Jarvis for 10 minutes, the dashboard dims, the clock grows and the hologram glows softly. Anything you say or touch wakes it. Switch it off in ⚙ → Look & feel.
+- **Hologram chimes:** a soft glassy rise when Jarvis starts listening and a falling one when it stops. Also switchable in ⚙ → Look & feel.
+
 ## 2026.12.02.2 — Your stocks the long-term way, and a cleaner inbox
 - **The stocks panel is now calm.** It's called "Long term" and shows each stock you own with how it has done **since you bought it** (e.g. "since bought +37.5%"), plus your whole portfolio when Jarvis knows your costs. There are no live prices, no daily ups and downs, and no red or green.
 - **It updates once a day,** after the US market closes, and says when ("As of Wed, Dec 2"). During the day it doesn't move.
