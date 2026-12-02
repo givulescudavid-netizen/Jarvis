@@ -1,5 +1,16 @@
 # Changelog
 
+## 2026.12.02.2 — Your stocks the long-term way, and a cleaner inbox
+- **The stocks panel is now calm.** It's called "Long term" and shows each stock you own with how it has done **since you bought it** (e.g. "since bought +37.5%"), plus your whole portfolio when Jarvis knows your costs. There are no live prices, no daily ups and downs, and no red or green.
+- **It updates once a day,** after the US market closes, and says when ("As of Wed, Dec 2"). During the day it doesn't move.
+- Stocks you're only watching just say "watching". For a stock you own without a purchase price, tell Jarvis what you paid ("I bought 10 Google at 250") to see how it has done.
+- **Want to peek?** Tap "today ▸" on the panel to see today's prices for a minute, or just ask Jarvis.
+- **Jarvis won't bring up daily moves** in your briefings either. It mentions a stock only for real news, upcoming results, or an alert you set, and when you ask how you're doing it starts with "since you bought it".
+- Your price alerts and buy-the-dip alerts still work exactly as before.
+- Prefer the old live view? Settings ⚙ → Markets → untick "Long-term view".
+- **No more boxes:** your schedule, inbox and markets float on the screen like the hologram, each with a thin gold line on its left, and still shimmer in when new info arrives.
+- **Cleaner inbox and pop-ups:** each email shows the sender's initial in a glowing gold circle, the name and time on top and the subject in one line underneath, and new emails glide in one after another. The unread count is a small pill. The "Shall I go ahead?" card and the hand-gesture messages are now see-through glass that slides softly into view.
+
 ## 2026.12.02 — A new look: golden particle hologram, like the later Iron Man films
 - **The ring in the middle is now a golden hologram made of streaking particles**: bundles of fine glowing arcs sweep around tilted orbits, with sparks, glitter and a white-hot heart, like Jarvis's hologram in the later films.
 - **It reacts like before:** it swells and brightens with your voice while listening (and turns paler gold), pulses with Jarvis's voice while it talks, and spins up with a white-hot whirl while it's thinking.
