@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026.12.02 — A new look: golden particle hologram, like the later Iron Man films
+- **The ring in the middle is now a golden hologram made of streaking particles**: bundles of fine glowing arcs sweep around tilted orbits, with sparks, glitter and a white-hot heart, like Jarvis's hologram in the later films.
+- **It reacts like before:** it swells and brightens with your voice while listening (and turns paler gold), pulses with Jarvis's voice while it talks, and spins up with a white-hot whirl while it's thinking.
+- **The whole dashboard is now gold instead of blue**, and particles float across the screen behind your clock, schedule, inbox and markets, faintly linked by thin lines.
+- **It builds itself when you start:** press Initialize and scattered gold dust swirls in from the edges and forms the hologram.
+- **It follows you:** it turns a little toward your mouse, or toward how you hold your phone (an iPhone asks once if Jarvis may use motion).
+- **Glass hologram panels:** your schedule, inbox and markets sit on see-through glass cards that shimmer in when new info arrives (at most every 15 seconds, so live prices don't keep flickering).
+- **Moods:** it flashes red-orange for a moment when Jarvis shows a warning or problem, and pulses brighter when new email arrives.
+- Everything else works the same: tap the hologram to talk or to stop Jarvis, the pop-out window, focus mode and the phone layout. Phones get fewer particles so it stays smooth, and if your computer is set to "reduce motion" it holds still.
+
 ## 2026.11.21 — Your business ideas go straight into your idea log
 - Talk to Jarvis about a business idea, a startup, or a problem a company could solve, or just say "idea" or "save this idea", and Jarvis saves it to Google Drive as a new Google Doc in your **Jarvis HQ** folder, then says "Saved to your idea log".
 - The note is titled "Owner note" with the date and time in Montreal (e.g. "Owner note 2026-11-21 14:05") and starts with "Idea:" followed by what you said, in your words, lightly cleaned up (misheard words fixed, "um"s dropped, nothing added).
