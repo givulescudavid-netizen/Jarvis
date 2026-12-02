@@ -27,7 +27,7 @@ function fakes({ mcp = false, script = [], slowVoice = false, eleven = false, ev
     // a pretend camera hand, ready before Jarvis starts (for pages that start by themselves)
     if(fakeHand){ window.__gr = { gestures:[], landmarks:[] }; window.__fakeGR = { recognizeForVideo: () => window.__gr }; }
     // the automatic morning briefing would otherwise make the results depend on the time of day
-    Object.entries({ "jarvis.autoBrief": false, "jarvis.pauseMs": 0, ...ls }).forEach(([k, v]) => localStorage.setItem(k, JSON.stringify(v)));
+    Object.entries({ "jarvis.autoBrief": false, "jarvis.pauseMs": 0, "jarvis.calmMarkets": false, ...ls }).forEach(([k, v]) => localStorage.setItem(k, JSON.stringify(v)));
     if(micBusy) navigator.mediaDevices.getUserMedia = () => Promise.reject(Object.assign(new Error("Could not start audio source"), { name:"NotReadableError" }));
     if(googleBefore){ localStorage.setItem("jarvis.gon", "true"); localStorage.setItem("jarvis.gconsented3", "true"); }
     localStorage.setItem("jarvis.key", '"sk-ant-test"'); localStorage.setItem("jarvis.gclient", '"x.apps.googleusercontent.com"');
@@ -2031,14 +2031,44 @@ console.log("Readable dashboard: bigger text, coloured market moves, who emailed
   const rows = await p.$$eval("#marketsList li", ls => ls.map(l => ({ t:l.textContent, up:!!l.querySelector(".up"), down:!!l.querySelector(".down") })));
   check("markets: what you own first, with the move in green or red", /^GOOGL.*OWN.*343\.65.*▼ 1\.4%/.test(rows[0]?.t) && rows[0].down && /^NFLX.*71\.02.*▲ 0\.8%/.test(rows[1]?.t) && rows[1].up, JSON.stringify(rows));
   const mail = await p.$eval("#inboxList li", l => ({ cls:l.className, who:l.children[0].textContent, what:l.querySelector(".sub")?.textContent }));
-  check("inbox: who it's from, with the subject underneath", mail.cls === "two" && mail.who === "Desjardins" && mail.what === "Payment due Friday", JSON.stringify(mail));
+  check("inbox: who it's from, with the subject underneath", mail.cls.split(" ").includes("two") && mail.who === "Desjardins" && mail.what === "Payment due Friday", JSON.stringify(mail));
   const size = async () => p.$eval("#schedList", el => parseFloat(getComputedStyle(el).fontSize));
   const normal = await size();
+  check("inbox: each email gets the sender's initial", await p.$eval("#inboxList li", l => l.dataset.i === "D"));
   check("dashboard text is bigger than before (at least 17px)", normal >= 17, normal);
   await p.click("#gearBtn"); await p.selectOption("#textSize", "1.4"); await p.click("#closeBtn");
   check("⚙ Text size makes it bigger still, and is remembered", await size() > normal * 1.3 && await p.evaluate(() => localStorage.getItem("jarvis.textSize")) === "1.4");
   check("no page errors", p.errs.length === 0, p.errs.join(" | "));
   await p.close();
+}
+
+console.log("Long-term view: how your stocks did since you bought them, once a day, no daily moves");
+{
+  const calmFakes = async (u, o, J) => {
+    if(u.includes("finnhub.io") && u.includes("/quote")) return J(u.includes("GOOGL") ? { c:343.65, d:-5, dp:-1.4 } : { c:71.02, d:0.56, dp:0.79 });
+    return null; };
+  const watch = [{ symbol:"NFLX", fired:{} }, { symbol:"GOOGL", owned:true, shares:10, cost:250, fired:{} }];
+  const p = await open({ script:[{ text:"Here, sir." }], ls:{ "jarvis.fhKey":"k", "jarvis.calmMarkets":true, "jarvis.watch":watch }, extraFetch:String(calmFakes) }, undefined, HTTP_PAGE);
+  await p.click("#bootBtn"); await settle(p);
+  await p.waitForFunction(() => /since bought/.test(document.getElementById("marketsList").textContent), null, { timeout:5000 }).catch(() => {});
+  const rows = await p.$$eval("#marketsList li", ls => ls.map(l => ({ t:l.textContent, col:!!l.querySelector(".up, .down") })));
+  check("long-term view: your holding shows its gain since you bought it", /^GOOGL.*OWN.*since bought\+37\.5%/.test(rows[0]?.t), JSON.stringify(rows));
+  check("…with no live price, no daily move, and no red/green", !rows.some(r => /343\.65|71\.02|▲|▼/.test(r.t) || r.col), JSON.stringify(rows));
+  check("…stocks you only watch say 'watching'", /^NFLX.*watching/.test(rows[1]?.t), JSON.stringify(rows));
+  check("…and it says it updates once a day", await p.locator("#mktAsOf").isVisible() && /once a day/.test(await p.locator("#mktAsOf").textContent()));
+  await p.click("#mktPeek");
+  check("'today ▸' peeks at today's prices", /343\.65/.test(await p.locator("#marketsList").textContent()));
+  await p.click("#mktPeek");
+  check("…and tapping again goes back to the long-term view", !/343\.65/.test(await p.locator("#marketsList").textContent()));
+  await p.close();
+  // a snapshot already taken today is kept all day, even though prices have moved since
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone:"America/New_York", year:"numeric", month:"2-digit", day:"2-digit" }).format(new Date());
+  const q = await open({ script:[{ text:"Here, sir." }], ls:{ "jarvis.fhKey":"k", "jarvis.calmMarkets":true, "jarvis.watch":watch, "jarvis.calmSnap":{ day:today, at:Date.now(), quotes:{ GOOGL:{ price:200, currency:"USD" } } } }, extraFetch:String(calmFakes) }, undefined, HTTP_PAGE);
+  await q.click("#bootBtn"); await settle(q); await q.waitForTimeout(800);
+  check("only one update a day: today's snapshot stays, live prices don't change it", /since bought−20\.0%/.test(await q.locator("#marketsList").textContent()), await q.locator("#marketsList").textContent());
+  check("Jarvis is told not to volunteer daily moves", await q.evaluate(() => true) && /invests for the long term/.test(await (async () => { await say(q, "jarvis hello", 900); return (await log(q)).at(-1)?.system || ""; })()));
+  check("no page errors", p.errs.length === 0 && q.errs.length === 0, p.errs.concat(q.errs).join(" | "));
+  await q.close();
 }
 
 console.log("Business ideas go straight into the idea log in Jarvis HQ");
