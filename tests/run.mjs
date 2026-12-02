@@ -2071,6 +2071,33 @@ console.log("Long-term view: how your stocks did since you bought them, once a d
   await q.close();
 }
 
+console.log("Weather under the clock, subtitles that flow with the voice, night mode and sounds");
+{
+  const wxFakes = async (u, o, J) => {
+    if(u.includes("geocoding-api.open-meteo.com")) return J({ results:[{ name:"Paris", admin1:"Île-de-France", country:"France", latitude:48.85, longitude:2.35 }] });
+    if(u.includes("api.open-meteo.com/v1/forecast")) return J({ current:{ temperature_2m:-3.6, weather_code:71 }, daily:{ temperature_2m_max:[-1.2], temperature_2m_min:[-8.4] } });
+    return null; };
+  const LONG = "Good evening, sir. Your evening is clear, the markets are closed, and nothing needs your attention tonight.";
+  const p = await open({ slowVoice:true, script:[{ text:LONG }], ls:{ "jarvis.wxCity":"Paris" }, extraFetch:String(wxFakes) });
+  await p.waitForFunction(() => !document.getElementById("wx").hidden, null, { timeout:5000 }).catch(() => {});
+  check("weather shows under the clock: temperature, conditions, high and low", /−4° · Light snow · H −1° L −8°/.test(await p.locator("#wx").textContent()) && await p.locator("#wxIcon").textContent() === "❄", await p.locator("#wx").textContent());
+  await p.click("#bootBtn"); await settle(p);
+  await sayNow(p, "jarvis how is my evening");
+  await p.waitForFunction(() => document.getElementById("capJ").classList.contains("flow"), null, { timeout:8000 }).catch(() => {});
+  const flow = await p.evaluate(() => { const c = document.getElementById("capJ"), w = [...c.querySelectorAll(".w")]; return { flow:c.classList.contains("flow"), lit:w.filter(x => x.classList.contains("lit")).length, all:w.length, text:c.textContent }; });
+  check("subtitles appear word by word while Jarvis speaks", flow.flow && flow.lit > 0 && flow.lit < flow.all, JSON.stringify(flow));
+  check("…and the words are all still there (nothing lost)", flow.text === LONG, flow.text);
+  await p.waitForFunction(() => !document.getElementById("capJ").classList.contains("flow"), null, { timeout:15000 }).catch(() => {});
+  check("…when Jarvis is done, the whole sentence shows", !(await p.evaluate(() => document.getElementById("capJ").classList.contains("flow"))));
+  await p.click("#gearBtn");
+  check("settings: night mode and hologram sounds are on by default", await p.isChecked("#nightOn") && await p.isChecked("#soundOn"));
+  await p.uncheck("#nightOn");
+  check("…and can be switched off", await p.evaluate(() => localStorage.getItem("jarvis.night")) === "false" && !(await p.evaluate(() => document.documentElement.classList.contains("night"))));
+  await p.click("#closeBtn");
+  check("no page errors", p.errs.length === 0, p.errs.join(" | "));
+  await p.close();
+}
+
 console.log("Business ideas go straight into the idea log in Jarvis HQ");
 {
   const ideaFakes = async (u, o, J) => {

@@ -64,6 +64,22 @@ ul.list li.in{animation:rowIn .55s cubic-bezier(.2,.7,.2,1) both;animation-delay
 @media (prefers-reduced-motion:reduce){ul.list li.in{animation:none}}
 .clock{font-family:var(--f-display);font-size:2.8em;letter-spacing:.06em;font-variant-numeric:tabular-nums;color:var(--ice);text-shadow:var(--glow);line-height:1}
 .date{font-family:var(--f-mono);color:var(--dim);font-size:.85em;letter-spacing:.14em;text-transform:uppercase;margin-top:8px}
+/* weather under the clock */
+.wx{display:flex;align-items:center;gap:9px;margin-top:10px;font-family:var(--f-mono);font-size:.86em;color:var(--ice);letter-spacing:.04em;animation:rowIn .6s ease-out both}
+.wx-i{font-size:1.35em;line-height:1;color:var(--cyan);text-shadow:0 0 10px rgba(255,184,77,.8);animation:wxFloat 4s ease-in-out infinite}
+@keyframes wxFloat{50%{transform:translateY(-3px)}}
+/* night mode: the dashboard dims, the clock grows, the hologram glows softly */
+.side,header,.side .block,.clock{transition:opacity 2.5s ease,transform 2.5s ease}
+html.night header{opacity:.25}
+html.night .side .block + .block,html.night .wx{opacity:.22}
+html.night .clock{transform:scale(1.3);transform-origin:left top}
+html.night .date{opacity:.5}
+@media (max-width:1000px){ html.night .clock{transform:none} }
+/* subtitles flow in word by word as Jarvis says them */
+.cap-j .w{transition:opacity .3s ease,text-shadow .3s ease}
+.cap-j.flow .w{opacity:.16}
+.cap-j.flow .w.lit{opacity:1}
+@media (prefers-reduced-motion:reduce){.wx-i{animation:none}}
 ul.list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px;font-size:1.1em;line-height:1.35}
 ul.list li{display:flex;justify-content:space-between;gap:12px;min-width:0}
 ul.list li span:first-child{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ice)}
@@ -233,6 +249,7 @@ ul.disp li .tob{align-self:flex-start;font-size:.75rem;padding:1px 6px}
     <div class="block">
       <div class="clock" id="clock">--:--</div>
       <div class="date" id="date">—</div>
+      <div class="wx" id="wx" hidden><span class="wx-i" id="wxIcon"></span><span id="wxText"></span></div>
     </div>
     <div class="block">
       <h2>Schedule</h2>
@@ -387,6 +404,14 @@ ul.disp li .tob{align-self:flex-start;font-size:.75rem;padding:1px 6px}
     <p class="note" id="installNote"></p>
   </section>
 
+  <section id="lookBox">
+    <h3>Look &amp; feel</h3>
+    <label class="check"><input type="checkbox" id="nightOn"> Night mode: after 11 PM, or when nobody has touched Jarvis for 10 minutes, dim the dashboard and let the hologram glow softly</label>
+    <label class="check"><input type="checkbox" id="soundOn"> Hologram sounds when Jarvis starts and stops listening</label>
+    <label for="wxCity" class="note">Weather under the clock, for:</label>
+    <form id="wxForm"><input type="text" id="wxCity" placeholder="your city (or leave empty to use your location)" autocomplete="off"><button type="submit">Save</button></form>
+  </section>
+
   <section id="fhBox">
     <h3>Markets</h3>
     <label for="fhKey" class="note">Finnhub key for live prices, earnings and company data (free at finnhub.io → Get free API key)</label>
@@ -498,7 +523,7 @@ const store = {
   get(k, d){ try{ const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; }catch{ return d; } },
   set(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch{} }
 };
-const VERSION = "2026.12.02.2";
+const VERSION = "2026.12.02.3";
 const REPO = "givulescudavid-netizen/Jarvis";
 
 /* ---------- diagnostics: a small rolling error log for bug reports (never stores keys) ---------- */
@@ -4195,13 +4220,18 @@ function resumeWake(){
   setTimeout(startWake, 300);
 }
 function audioCtx(){ return chime.ac || (chime.ac = new (window.AudioContext || window.webkitAudioContext)()); }
+// Hologram chime: a soft glassy two-note rise when Jarvis starts listening, a falling one when it stops
 function chime(down){
+  if(store.get("jarvis.sounds", true) === false) return;
   try{
-    const ac = audioCtx();
-    const o = ac.createOscillator(), g = ac.createGain(); o.connect(g); g.connect(ac.destination);
-    o.frequency.setValueAtTime(down ? 1320 : 880, ac.currentTime); o.frequency.exponentialRampToValueAtTime(down ? 660 : 1320, ac.currentTime + 0.14);
-    g.gain.setValueAtTime(0.0001, ac.currentTime); g.gain.exponentialRampToValueAtTime(0.15, ac.currentTime + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, ac.currentTime + 0.25);
-    o.start(); o.stop(ac.currentTime + 0.26);
+    const ac = audioCtx(), t0 = ac.currentTime;
+    const notes = down ? [[1318.5, 0], [987.8, 0.09]] : [[987.8, 0], [1479.98, 0.08]];
+    notes.forEach(([f, at]) => [[f, 0.1, "sine"], [f * 2.005, 0.025, "sine"], [f * 0.5, 0.04, "triangle"]].forEach(([fr, vol, type]) => {
+      const o = ac.createOscillator(), g = ac.createGain(); o.type = type; o.connect(g); g.connect(ac.destination);
+      o.frequency.setValueAtTime(fr, t0 + at); o.detune.setValueAtTime(down ? 0 : -15, t0 + at); o.detune.linearRampToValueAtTime(0, t0 + at + 0.08);
+      g.gain.setValueAtTime(0.0001, t0 + at); g.gain.exponentialRampToValueAtTime(vol, t0 + at + 0.015); g.gain.exponentialRampToValueAtTime(0.0001, t0 + at + 0.5);
+      o.start(t0 + at); o.stop(t0 + at + 0.52);
+    }));
   }catch{}
 }
 // Live microphone level, so the reactor reacts to your voice
@@ -4880,7 +4910,7 @@ async function askApi(text, signal, onText){
       for(const u of uses){
         const t = tools.find(x => x.name === u.name);
         if(!t){ logDiag("tool", `Claude asked for unknown tool ${u.name}`); results.push({type:"tool_result", tool_use_id:u.id, content:"Error: no such tool", is_error:true}); continue; }
-        try{ const out = await t.execute(u.input || {}); logDiag("toolres", `${u.name}: ${(typeof out === "string" ? out : out?.blocks ? "[camera picture]" : JSON.stringify(out)).replace(/https?:\/\/\S+/g, "[link]").slice(0, 120)}`); results.push({type:"tool_result", tool_use_id:u.id, content: typeof out === "string" ? out : out?.blocks || JSON.stringify(out)}); }
+        try{ if(u.name === "whats_important") showOrbTags(); const out = await t.execute(u.input || {}); logDiag("toolres", `${u.name}: ${(typeof out === "string" ? out : out?.blocks ? "[camera picture]" : JSON.stringify(out)).replace(/https?:\/\/\S+/g, "[link]").slice(0, 120)}`); results.push({type:"tool_result", tool_use_id:u.id, content: typeof out === "string" ? out : out?.blocks || JSON.stringify(out)}); }
         catch(err){ results.push({type:"tool_result", tool_use_id:u.id, content:"Error: " + (err?.message || err), is_error:true}); }
       }
       apiMsgs.push({role:"user", content:results});
@@ -5070,6 +5100,16 @@ var moodAlert = 0, moodNew = 0;
 function orbMood(kind){ if(kind === "alert") moodAlert = 1; else if(kind === "new") moodNew = 1; }
 // Assembly: on start-up (and on Initialize) the hologram swirls in from scattered dust.
 let asmStart = 0;
+// Night: true while the dashboard is in night mode (set by the night-mode code below); the hologram glows softly then.
+var nightNow = false, nightK = 0;
+// Briefing tags: while Jarvis briefs you, today's meetings and who emailed float around the hologram.
+var orbTags = [], orbTagsAt = -1e9;
+function showOrbTags(){
+  const ev = (dash.events || []).slice(0, 4).map(e => e.title).filter(Boolean);
+  const mail = [...document.querySelectorAll("#inboxList li.two > span:first-child")].slice(0, 3).map(x => "✉ " + x.textContent);
+  orbTags = [...ev, ...mail].map(x => { x = String(x); return x.length > 18 ? x.slice(0, 17) + "…" : x; }).slice(0, 7);
+  orbTagsAt = (performance.now() - t0) / 1000;
+}
 $("bootBtn").addEventListener("click", () => {
   asmStart = (performance.now() - t0) / 1000;
   // iPhones ask once before a page may read how the phone is tilted
@@ -5147,6 +5187,8 @@ function frame(now){
   spinBoost += ((mode === "thinking" ? 4 : listening ? 1.6 : 1) - spinBoost) * 0.05;
   hue += ((listening ? 1 : 0) - hue) * 0.08;
   const T = reduce ? 0 : t * spinBoost, tt = reduce ? 0 : t;
+  nightK += ((nightNow ? 1 : 0) - nightK) * 0.02;
+  const glow = 1 - nightK * 0.5;   // night: softer
   const fall = Math.exp(-dt * 1.1); moodAlert *= fall; moodNew *= fall;
   if(!reduce){ tiltX += (aimX - tiltX) * 0.04; tiltY += (aimY - tiltY) * 0.04; }
   // gold normally, paler and brighter while listening, red-orange for a moment after a warning
@@ -5205,7 +5247,7 @@ function frame(now){
       }
       const depth = dsum / (segs + 1);
       rg.lineWidth = s.w * (C / 400) * (0.6 + depth * 0.8);
-      rg.strokeStyle = s.hot ? `rgba(255,140,50,${s.al * (0.3 + depth) * (0.8 + energy) * (0.3 + 0.7 * ease)})` : gd(Math.min(1, s.al * (0.25 + depth) * (0.8 + energy * 1.2) * (0.3 + 0.7 * ease)));
+      rg.strokeStyle = s.hot ? `rgba(255,140,50,${s.al * (0.3 + depth) * (0.8 + energy) * (0.3 + 0.7 * ease)})` : gd(Math.min(1, s.al * (0.25 + depth) * (0.8 + energy * 1.2) * (0.3 + 0.7 * ease) * glow));
       rg.stroke();
     }
     // a bright particle riding the leading edge of each strand, with glitter behind it
@@ -5244,14 +5286,51 @@ function frame(now){
 
   // 5. white-hot heart
   const core = rg.createRadialGradient(0, 0, 0, 0, 0, R * 0.4);
-  core.addColorStop(0, `rgba(255,248,225,${(0.55 + energy * 0.4) * ease})`); core.addColorStop(0.25, gd(0.3 + energy * 0.3)); core.addColorStop(1, "rgba(0,0,0,0)");
+  core.addColorStop(0, `rgba(255,248,225,${(0.55 + energy * 0.4) * ease * (0.55 + 0.45 * glow + nightK * 0.15 * Math.sin(tt * 0.8))})`); core.addColorStop(0.25, gd(0.3 + energy * 0.3)); core.addColorStop(1, "rgba(0,0,0,0)");
   rg.fillStyle = core; rg.beginPath(); rg.arc(0, 0, R * 0.4, 0, 7); rg.fill();
   rg.save(); rg.rotate(-T * 0.9); rg.globalAlpha = ease;
   for(let k = 0; k < 3; k++) arc(R * (0.1 + k * 0.045), k * 2, k * 2 + 2.2 + energy * 2, (C / 400) * (1.6 - k * 0.3), gd(0.55 - k * 0.12));
   rg.restore(); rg.globalAlpha = 1;
 
-  // name + state: a small label under the hologram, outside it, so the orb itself stays clean
+  // briefing tags orbiting the hologram (for about 40 s after the briefing starts)
+  const tagAge = t - orbTagsAt;
+  if(orbTags.length && tagAge < 40){
+    const fade = Math.min(1, tagAge / 1.5) * Math.min(1, (40 - tagAge) / 3);
+    rg.globalCompositeOperation = "source-over"; rg.textBaseline = "middle"; rg.font = `${C * 0.03}px "Share Tech Mono", monospace`;
+    orbTags.forEach((txt, i) => {
+      const a = i / orbTags.length * 6.283 + tt * 0.12, appear = Math.min(1, Math.max(0, (tagAge - i * 0.45) / 0.8));
+      const rr = R * (1.05 + 0.18 * (1 - appear)) * (1 + 0.04 * Math.sin(tt + i));
+      const x = Math.cos(a) * rr * 0.92, y = Math.sin(a) * rr * 0.8;
+      rg.globalAlpha = fade * appear;
+      rg.fillStyle = gd(0.9); rg.beginPath(); rg.arc(x, y, C * 0.006, 0, 7); rg.fill();
+      rg.strokeStyle = gd(0.35); rg.lineWidth = 1; rg.beginPath(); rg.moveTo(x, y); rg.lineTo(x + (x > 0 ? 1 : -1) * C * 0.04, y - C * 0.03); rg.stroke();
+      const tx = x + (x > 0 ? 1 : -1) * C * 0.05, ty = y - C * 0.03, tw = rg.measureText(txt).width, pad = C * 0.012;
+      rg.fillStyle = "rgba(12,7,2,.72)"; rg.fillRect(x > 0 ? tx - pad : tx - tw - pad, ty - C * 0.022, tw + pad * 2, C * 0.044);
+      rg.strokeStyle = gd(0.4); rg.strokeRect(x > 0 ? tx - pad : tx - tw - pad, ty - C * 0.022, tw + pad * 2, C * 0.044);
+      rg.textAlign = x > 0 ? "left" : "right"; rg.shadowBlur = 8; rg.shadowColor = gd(0.8);
+      rg.fillStyle = "rgba(255,244,222,.95)"; rg.fillText(txt, tx, ty); rg.shadowBlur = 0;
+    });
+    rg.globalAlpha = 1;
+  }
+  // start-up read-out while the hologram assembles
+  const bootAge = t - asmStart;
+  if(bootAge >= 0 && bootAge < 4.2 && !reduce){
+    const lines = [`J.A.R.V.I.S.  v${VERSION}`, "NEURAL CORE ........ ONLINE", "VOICE UPLINK ....... SECURE", "HOLOGRAM ........... STABLE", "ALL SYSTEMS ........ NOMINAL"];
+    rg.globalCompositeOperation = "source-over"; rg.textAlign = "left"; rg.textBaseline = "middle"; rg.font = `${C * 0.028}px "Share Tech Mono", monospace`;
+    const bx = -rg.measureText(lines[1]).width / 2;
+    const fadeOut = Math.min(1, (4.2 - bootAge) / 0.8);
+    lines.forEach((ln, i) => {
+      const shown = Math.floor(Math.max(0, bootAge - i * 0.45) * 40); if(!shown) return;
+      rg.globalAlpha = fadeOut * (i === lines.length - 1 ? 1 : 0.75);
+      rg.fillStyle = i === lines.length - 1 ? "rgba(255,246,228,.95)" : gd(0.85);
+      rg.fillText(ln.slice(0, shown) + (shown < ln.length ? "▌" : ""), bx, C * 0.6 + i * C * 0.05);
+    });
+    rg.globalAlpha = 1;
+  }
+
+  // name + state: a small label under the hologram, outside it, so the orb itself stays clean (it fades in after the start-up read-out)
   rg.globalCompositeOperation = "source-over";
+  rg.globalAlpha = reduce || bootAge >= 4.2 || bootAge < 0 ? 1 : Math.max(0, (bootAge - 3.6) / 0.6);
   rg.shadowBlur = 18; rg.shadowColor = gd(1);
   rg.fillStyle = `rgba(255,246,228,${0.75 + energy * 0.2})`;
   rg.font = `700 ${C * 0.042}px Orbitron, Rajdhani, sans-serif`; rg.textAlign = "center"; rg.textBaseline = "middle";
@@ -5265,6 +5344,7 @@ function frame(now){
   rg.fillText(label, 0, C * 0.85);
   rg.shadowBlur = 0; rg.fillStyle = gd(0.35); rg.fillRect(-C * 0.08, C * 0.825, C * 0.16, 1.2);
   if("letterSpacing" in rg) rg.letterSpacing = "0px";
+  rg.globalAlpha = 1;
 
   requestAnimationFrame(frame);
 }
@@ -5305,6 +5385,81 @@ requestAnimationFrame(frame);
   }
   requestAnimationFrame(step);
 })();
+/* ---------- night mode: dim after 11 PM or 10 minutes untouched ---------- */
+(() => {
+  let lastActive = Date.now();
+  const touch = () => { lastActive = Date.now(); };
+  ["pointermove", "pointerdown", "keydown", "touchstart"].forEach(ev => addEventListener(ev, touch, { passive:true }));
+  const on = () => store.get("jarvis.night", true) !== false;
+  $("nightOn").checked = on(); $("nightOn").onchange = e => { store.set("jarvis.night", e.target.checked); check(); };
+  $("soundOn").checked = store.get("jarvis.sounds", true) !== false; $("soundOn").onchange = e => { store.set("jarvis.sounds", e.target.checked); if(e.target.checked) chime(); };
+  function check(){
+    if(mode !== "idle" || awaiting || !$("drawer").hidden || !$("confirmBox").hidden) lastActive = Date.now();   // anything happening wakes it up
+    const h = new Date().getHours(), late = h >= 23 || h < 6;
+    nightNow = on() && (late || Date.now() - lastActive > 10 * 60e3) && Date.now() - lastActive > 20e3;
+    document.documentElement.classList.toggle("night", nightNow);
+  }
+  setInterval(check, 2000); check();
+})();
+
+/* ---------- subtitles flow in word by word as Jarvis says them ---------- */
+(() => {
+  const cap = $("capJ"); let wrapped = "", words = [];
+  function wrap(){
+    const txt = cap.textContent; cap.textContent = ""; words = [];
+    let at = 0;
+    for(const part of txt.split(/(\s+)/)){
+      if(!part) continue;
+      if(/^\s+$/.test(part)){ cap.append(part); at += part.length; continue; }
+      const w = document.createElement("span"); w.className = "w"; w.textContent = part; w.at = at; cap.append(w); words.push(w); at += part.length;
+    }
+    wrapped = txt;
+  }
+  function step(){
+    const speaking = mode === "speaking" && !cap.classList.contains("sys");
+    if(cap.textContent !== wrapped && !cap.classList.contains("sys") && !reduce) wrap();
+    const txt = wrapped, full = voiceEnv.full || "";
+    // only when the subtitle is the text being spoken; otherwise show it all
+    const same = speaking && full && txt.slice(0, 40) === full.slice(0, 40).slice(0, Math.min(40, txt.length));
+    cap.classList.toggle("flow", !!same);
+    if(same){ const n = spokenSoFar().length; for(const w of words) w.classList.toggle("lit", w.at <= n); }
+    requestAnimationFrame(step);
+  }
+  requestAnimationFrame(step);
+})();
+
+/* ---------- weather under the clock ---------- */
+(() => {
+  const ICON = c => c === 0 || c === 1 ? "☀" : c === 2 ? "⛅" : c === 3 ? "☁" : c === 45 || c === 48 ? "≋" : c >= 95 ? "⚡" : (c >= 71 && c <= 77) || c === 85 || c === 86 ? "❄" : c >= 51 ? "☂" : "☁";
+  async function where(){
+    const city = (store.get("jarvis.wxCity", "") || "").trim();
+    if(city) return geocodePlace(city);
+    return store.get("jarvis.wxCoords", null);
+  }
+  async function refresh(){
+    try{
+      const g = await where(); if(!g) return;
+      const w = await getJson("https://api.open-meteo.com/v1/forecast?" + new URLSearchParams({ latitude:g.lat, longitude:g.lon, timezone:"auto", forecast_days:"1",
+        current:"temperature_2m,weather_code", daily:"temperature_2m_max,temperature_2m_min" }), "weather");
+      const c = w.current, d = w.daily; if(!c) return;
+      const deg = v => `${Math.round(v) < 0 ? "−" : ""}${Math.abs(Math.round(v))}°`;
+      $("wxIcon").textContent = ICON(c.weather_code);
+      const cond = (WMO[c.weather_code] || "").replace(/^./, m => m.toUpperCase());
+      $("wxText").textContent = `${deg(c.temperature_2m)} · ${cond}${d?.temperature_2m_max ? ` · H ${deg(d.temperature_2m_max[0])} L ${deg(d.temperature_2m_min[0])}` : ""}`;
+      $("wx").title = g.label || "Your location"; $("wx").hidden = false;
+    }catch(e){ logDiag("weather", e.message); }
+  }
+  // no city set: ask the browser for the location once, on Initialize
+  $("bootBtn").addEventListener("click", () => {
+    if((store.get("jarvis.wxCity", "") || "").trim() || store.get("jarvis.wxCoords", null) || store.get("jarvis.wxAsked", false) || !navigator.geolocation) return;
+    store.set("jarvis.wxAsked", true);
+    navigator.geolocation.getCurrentPosition(p => { store.set("jarvis.wxCoords", { lat:+p.coords.latitude.toFixed(2), lon:+p.coords.longitude.toFixed(2) }); refresh(); }, () => {}, { timeout:15000, maximumAge:864e5 });
+  });
+  $("wxCity").value = store.get("jarvis.wxCity", "");
+  $("wxForm").onsubmit = e => { e.preventDefault(); store.set("jarvis.wxCity", $("wxCity").value.trim()); refresh(); };
+  refresh(); setInterval(refresh, 30 * 60e3);
+})();
+
 /* ---------- info panels materialize when their contents change ---------- */
 (() => {
   const flash = el => { el.classList.remove("fresh"); void el.offsetWidth; el.classList.add("fresh"); el.lastFlash = Date.now(); };
