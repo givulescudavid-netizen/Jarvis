@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026.12.02 — A new look: floating particles, like the later Iron Man films
+- **The big ring in the middle is now a glowing sphere of particles** that slowly turns and breathes, with tilted rings of particles orbiting it and sparks drifting off it, like Jarvis and Friday in the later films.
+- **It reacts like before:** it ripples and swells with your voice while listening (and turns whiter), pulses with Jarvis's voice while it talks, and an amber swirl spins around it while it's thinking.
+- **Particles float across the whole screen** behind your clock, schedule, inbox and markets, faintly linked by thin lines, and drift a little faster while Jarvis talks.
+- Everything else works the same: tap the sphere to talk or to stop Jarvis, the pop-out window, focus mode and the phone layout. Phones get fewer particles so it stays smooth, and if your computer is set to "reduce motion" it holds still.
+
 ## 2026.11.21 — Your business ideas go straight into your idea log
 - Talk to Jarvis about a business idea, a startup, or a problem a company could solve, or just say "idea" or "save this idea", and Jarvis saves it to Google Drive as a new Google Doc in your **Jarvis HQ** folder, then says "Saved to your idea log".
 - The note is titled "Owner note" with the date and time in Montreal (e.g. "Owner note 2026-11-21 14:05") and starts with "Idea:" followed by what you said, in your words, lightly cleaned up (misheard words fixed, "um"s dropped, nothing added).

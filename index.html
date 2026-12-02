@@ -28,6 +28,8 @@ body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;
   background:radial-gradient(circle at 50% 50%,rgba(95,220,255,calc(var(--voice,0) * .22)),transparent 55%);transition:background .08s linear}
 body::after{content:"";position:fixed;inset:0;pointer-events:none;z-index:50;
   background:repeating-linear-gradient(0deg,rgba(255,255,255,.02) 0 1px,transparent 1px 3px)}
+/* floating particles drifting behind the whole dashboard */
+#field{position:fixed;inset:0;width:100%;height:100%;z-index:-1;pointer-events:none}
 /* desktop: reactor dead centre of the screen; side info floats at the edges and never pushes it */
 .wrap{position:relative;min-height:100vh;box-sizing:border-box;padding-inline:16px}
 header{position:absolute;top:12px;left:16px;right:16px;display:flex;justify-content:space-between;align-items:center;z-index:5}
@@ -42,6 +44,7 @@ header{position:absolute;top:12px;left:16px;right:16px;display:flex;justify-cont
 .block{min-width:0}
 .block h2{font-family:var(--f-display);font-size:.8em;letter-spacing:.26em;color:var(--cyan);margin:0 0 10px;font-weight:500;text-transform:uppercase;
   display:flex;align-items:center;gap:8px;text-shadow:0 0 8px rgba(95,220,255,.45)}
+.block h2::before{content:"";flex:none;width:5px;height:5px;border-radius:50%;background:var(--cyan);box-shadow:0 0 6px var(--cyan),0 0 14px rgba(95,220,255,.6)}
 .block h2::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,var(--line-hi),transparent)}
 .count{color:var(--amber);font-family:var(--f-mono);letter-spacing:.05em;order:2}
 .clock{font-family:var(--f-display);font-size:2.8em;letter-spacing:.06em;font-variant-numeric:tabular-nums;color:var(--ice);text-shadow:var(--glow);line-height:1}
@@ -187,6 +190,7 @@ ul.disp li .tob{align-self:flex-start;font-size:.75rem;padding:1px 6px}
 .disp-text{white-space:pre-wrap;font-size:.85rem;max-height:55vh;overflow:auto;margin:0}
 </style>
 
+<canvas id="field" aria-hidden="true"></canvas>
 <div class="wrap">
   <header>
     <div class="status"><span class="dot warn" id="linkDot"></span><span id="linkTxt">Establishing uplink…</span><span class="ver" id="verBadge"></span><button type="button" class="micchip" id="micChip" title="Microphone status: click for a mic check">🎙 <span id="micChipTxt">starting…</span></button><button type="button" class="micchip" id="gestChip" hidden title="Hand gestures are on: the camera is watching for your hand. Click to turn off.">✋ gestures on</button></div>
@@ -463,7 +467,7 @@ const store = {
   get(k, d){ try{ const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; }catch{ return d; } },
   set(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch{} }
 };
-const VERSION = "2026.11.21";
+const VERSION = "2026.12.02";
 const REPO = "givulescudavid-netizen/Jarvis";
 
 /* ---------- diagnostics: a small rolling error log for bug reports (never stores keys) ---------- */
@@ -4966,40 +4970,69 @@ function tick(){
 }
 tick(); setInterval(tick, 1000);
 
-/* ---------- J.A.R.V.I.S. reactor (movie-style HUD) ---------- */
+/* ---------- J.A.R.V.I.S. particle core (later-films holographic look) ----------
+   A sphere of glowing particles that turns slowly, breathes, and ripples with the voice
+   (yours while listening, Jarvis's while speaking), tilted particle orbits around it,
+   sparks that drift off it, and a faint holographic dial. Thinking: an amber swirl. */
 const rc = $("reactor"), rg = rc.getContext("2d");
 function sizeReactor(){ const px = Math.round(Math.min(1200, Math.max(300, rc.clientWidth * (window.devicePixelRatio || 1)))); if(rc.width !== px){ rc.width = rc.height = px; } }
 sizeReactor(); addEventListener("resize", sizeReactor);
 const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const small = Math.min(screen.width || 9999, innerWidth) < 700;   // phones: fewer particles
 const t0 = performance.now();
 let energy = 0, spinBoost = 0, hue = 0;
 const RAD = Math.PI / 180;
-function arc(r, a0, a1, w, color, cap){ rg.beginPath(); rg.arc(0, 0, r, a0, a1); rg.lineWidth = w; rg.strokeStyle = color; rg.lineCap = cap || "butt"; rg.stroke(); }
+function arc(r, a0, a1, w, color){ rg.beginPath(); rg.arc(0, 0, r, a0, a1); rg.lineWidth = w; rg.strokeStyle = color; rg.stroke(); }
 // Page-wide halo + glowing subtitles that swell with Jarvis's voice
 let haloShown = -1;
 function setHalo(v){
   v = Math.round(v * 20) / 20; if(v === haloShown) return; haloShown = v;
   document.documentElement.style.setProperty("--voice", String(v));
 }
+// Pre-rendered glowing dots (drawing a sprite is far cheaper than a canvas shadow per particle)
+function glowSprite(r, g, b){
+  const s = document.createElement("canvas"); s.width = s.height = 64;
+  const d = s.getContext("2d"), gr = d.createRadialGradient(32, 32, 0, 32, 32, 32);
+  gr.addColorStop(0, "rgba(255,255,255,1)"); gr.addColorStop(0.12, `rgba(${r},${g},${b},.95)`);
+  gr.addColorStop(0.35, `rgba(${r},${g},${b},.28)`); gr.addColorStop(1, `rgba(${r},${g},${b},0)`);
+  d.fillStyle = gr; d.fillRect(0, 0, 64, 64); return s;
+}
+const SPR = { cyan: glowSprite(95, 220, 255), ice: glowSprite(200, 245, 255), amber: glowSprite(255, 174, 52) };
+// the sphere: points spread evenly over it (Fibonacci sphere), each with its own twinkle
+const NS = small ? 520 : 1000;
+const sphere = Array.from({ length: NS }, (_, i) => {
+  const y = 1 - (i + 0.5) / NS * 2, r = Math.sqrt(1 - y * y), a = i * 2.39996323;
+  return { x: Math.cos(a) * r, y, z: Math.sin(a) * r, tw: Math.random() * 6.28, s: 0.6 + Math.random() * 0.8 };
+});
+// tilted orbits of particles around the sphere
+const orbits = [[0.78, 64 * RAD, 0.35, 150], [0.9, -58 * RAD, -0.22, 170], [0.7, 12 * RAD, 0.5, 110]].map(([r, tilt, spd, n]) => ({
+  r, tilt, spd, pts: Array.from({ length: small ? Math.round(n * 0.6) : n }, () => ({ a: Math.random() * 6.283, j: (Math.random() - 0.5) * 0.05, s: 0.4 + Math.random() * 0.9 }))
+}));
+// sparks that drift off the sphere and fade
+const sparks = Array.from({ length: small ? 50 : 90 }, () => newSpark(true));
+function newSpark(any){ const a = Math.random() * 6.283, b = Math.acos(Math.random() * 2 - 1);
+  return { dx: Math.sin(b) * Math.cos(a), dy: Math.cos(b), dz: Math.sin(b) * Math.sin(a), d: any ? 0.45 + Math.random() * 0.5 : 0.45, v: 0.02 + Math.random() * 0.05, s: 0.5 + Math.random() }; }
 let dialCanvas = null;
 function getDial(W){
   if(dialCanvas && dialCanvas.width === W) return dialCanvas;
   dialCanvas = document.createElement("canvas"); dialCanvas.width = dialCanvas.height = W;
   const d = dialCanvas.getContext("2d"), C = W / 2;
-  d.translate(C, C); d.shadowBlur = 10; d.shadowColor = "rgba(95,220,255,.9)";
+  d.translate(C, C); d.shadowBlur = 8; d.shadowColor = "rgba(95,220,255,.9)";
   for(let i = 0; i < 180; i++){
-    const a = i * 2 * RAD, long = i % 15 === 0, mid = i % 5 === 0;
-    const r1 = C * 0.955, r2 = C * (long ? 0.915 : mid ? 0.93 : 0.94);
+    if(i % 45 > 38) continue;   // gaps, so it reads as a hologram, not a clock
+    const a = i * 2 * RAD, long = i % 15 === 0;
+    const r1 = C * 0.965, r2 = C * (long ? 0.93 : 0.95);
     d.beginPath(); d.moveTo(Math.cos(a) * r1, Math.sin(a) * r1); d.lineTo(Math.cos(a) * r2, Math.sin(a) * r2);
-    d.lineWidth = long ? 3 : 1.5; d.strokeStyle = `rgba(95,220,255,${long ? 0.9 : 0.45})`; d.stroke();
+    d.lineWidth = long ? 2.5 : 1.2; d.strokeStyle = `rgba(95,220,255,${long ? 0.6 : 0.25})`; d.stroke();
   }
-  d.shadowBlur = 0; d.fillStyle = "rgba(95,220,255,.75)"; d.font = `${C * 0.026}px "Share Tech Mono", monospace`; d.textAlign = "center"; d.textBaseline = "middle";
-  for(let deg = 0; deg < 360; deg += 30){ d.save(); d.rotate(deg * RAD + Math.PI / 2); d.fillText(String(deg).padStart(3, "0"), 0, -C * 0.885); d.restore(); }
+  d.shadowBlur = 0; d.fillStyle = "rgba(95,220,255,.45)"; d.font = `${C * 0.024}px "Share Tech Mono", monospace`; d.textAlign = "center"; d.textBaseline = "middle";
+  for(let deg = 0; deg < 360; deg += 30){ if(deg % 90 === 60) continue; d.save(); d.rotate(deg * RAD + Math.PI / 2); d.fillText(String(deg).padStart(3, "0"), 0, -C * 0.9); d.restore(); }
   return dialCanvas;
 }
 document.fonts?.ready?.then(() => { dialCanvas = null; });
+let lastT = 0;
 function frame(now){
-  const t = (now - t0) / 1000, W = rc.width, C = W / 2;
+  const t = (now - t0) / 1000, W = rc.width, C = W / 2, dt = Math.min(0.05, t - lastT); lastT = t;
   const boot = reduce ? 1 : Math.min(1, t / 1.8), ease = 1 - Math.pow(1 - boot, 3);
   const listening = mode === "listening" || (typeof awaiting !== "undefined" && awaiting);
   const mic = readMic();
@@ -5007,110 +5040,135 @@ function frame(now){
   energy += (target - energy) * (mode === "speaking" ? 0.35 : 0.18);
   spinBoost += ((mode === "thinking" ? 5 : listening ? 1.8 : 1) - spinBoost) * 0.05;
   hue += ((listening ? 1 : 0) - hue) * 0.08;
-  const T = reduce ? 0 : t * spinBoost;
-  // colours: cyan normally, whiter while listening; amber accents
+  const T = reduce ? 0 : t * spinBoost, tt = reduce ? 0 : t;
   const cy = a => `rgba(${95 + 120 * hue | 0},${220 + 25 * hue | 0},255,${a})`;
-  const am = a => `rgba(255,174,52,${a})`;
+  const dot = hue > 0.5 ? SPR.ice : SPR.cyan;
+  const talk = mode === "speaking" ? energy : energy * 0.4;
+  setHalo(talk);
 
   rg.setTransform(1, 0, 0, 1, 0, 0); rg.clearRect(0, 0, W, W);
   rg.translate(C, C); rg.scale(ease * 0.96 + 0.04, ease * 0.96 + 0.04);
   rg.globalCompositeOperation = "lighter";
 
-  // ambient glow
-  const g = rg.createRadialGradient(0, 0, C * 0.1, 0, 0, C);
-  const talk = mode === "speaking" ? energy : energy * 0.4;
-  g.addColorStop(0, cy(0.12 + energy * 0.18 + talk * 0.25)); g.addColorStop(0.5, cy(0.04 + energy * 0.05 + talk * 0.12)); g.addColorStop(1, "rgba(0,0,0,0)");
-  setHalo(talk);
+  // soft ambient glow behind everything
+  const g = rg.createRadialGradient(0, 0, C * 0.05, 0, 0, C * 0.9);
+  g.addColorStop(0, cy(0.16 + energy * 0.2 + talk * 0.25)); g.addColorStop(0.45, cy(0.04 + energy * 0.05 + talk * 0.1)); g.addColorStop(1, "rgba(0,0,0,0)");
   rg.fillStyle = g; rg.beginPath(); rg.arc(0, 0, C, 0, 7); rg.fill();
 
-  rg.shadowBlur = 14; rg.shadowColor = cy(0.9);
+  // faint holographic dial, slowly turning
+  rg.save(); rg.rotate(T * 0.015); rg.globalAlpha = ease * 0.8; rg.drawImage(getDial(W), -C, -C, W, W); rg.restore();
+  rg.globalAlpha = 1;
+  rg.save(); rg.rotate(-T * 0.05); rg.setLineDash([C * 0.004, C * 0.02]); arc(C * 0.88, 0, Math.PI * 2 * ease, 1.2, cy(0.35)); rg.setLineDash([]); rg.restore();
 
-  // 1. outer hairline + degree dial (pre-rendered once, just rotated each frame)
-  arc(C * 0.975, 0, Math.PI * 2 * ease, 1.5, cy(0.35));
-  rg.save(); rg.rotate(T * 0.02); rg.shadowBlur = 0; rg.globalAlpha = ease;
-  rg.drawImage(getDial(W), -C, -C, W, W);
-  rg.globalAlpha = 1; rg.restore(); rg.shadowBlur = 14;
+  const R = C * 0.42 * (1 + Math.sin(tt * 1.3) * 0.015 + energy * 0.06), F = C * 3.2;   // sphere radius, camera distance
+  const ry = T * 0.25, rx = 0.35 + Math.sin(tt * 0.2) * 0.12;
+  const cY = Math.cos(ry), sY = Math.sin(ry), cX = Math.cos(rx), sX = Math.sin(rx);
+  const put = (x, y, z, spr, size, alpha) => {   // rotate, project, draw one glowing particle
+    const x1 = x * cY - z * sY, z1 = x * sY + z * cY, y1 = y * cX - z1 * sX, z2 = y * sX + z1 * cX;
+    const p = F / (F - z2), depth = (z2 / (R * 1.6) + 1) / 2;   // 0 = back, 1 = front
+    const sz = size * p * (0.55 + depth * 0.7);
+    rg.globalAlpha = Math.max(0, Math.min(1, alpha * (0.25 + depth * 0.85)));
+    rg.drawImage(spr, x1 * p - sz, y1 * p - sz, sz * 2, sz * 2);
+  };
 
-  // 2. heavy segmented ring (counter-rotating)
-  rg.save(); rg.rotate(-T * 0.12);
-  [[0, 70], [80, 150], [160, 175], [185, 260], [270, 330], [338, 352]].forEach(([a, b], i) => arc(C * 0.83, a * RAD, (a + (b - a) * ease) * RAD, C * 0.035, cy(i % 3 === 2 ? 0.35 : 0.6)));
-  rg.restore();
-  // amber marker arcs riding the segmented ring
-  rg.save(); rg.rotate(T * 0.3);
-  arc(C * 0.83, 0, 8 * RAD, C * 0.035, am(0.85)); arc(C * 0.83, Math.PI, Math.PI + 4 * RAD, C * 0.035, am(0.7));
-  rg.restore();
+  // tilted orbits (drawn before the sphere so the sphere's front sits on top)
+  orbits.forEach(o => {
+    const ct = Math.cos(o.tilt), st = Math.sin(o.tilt);
+    o.pts.forEach(q => {
+      const a = q.a + T * o.spd, r = R * (1.25 + (o.r - 0.7) * 1.5 + q.j) * ease;
+      const x = Math.cos(a) * r, z = Math.sin(a) * r;
+      put(x, z * st, z * ct, dot, C * 0.012 * q.s, 0.55);
+    });
+  });
 
-  // 3. fine dashed ring
-  rg.save(); rg.rotate(T * 0.2); rg.setLineDash([C * 0.006, C * 0.014]); arc(C * 0.785, 0, Math.PI * 2, 2, cy(0.55)); rg.setLineDash([]); rg.restore();
-
-  // 4. voice ring: radial bars driven by your mic / Jarvis speaking
-  rg.save(); rg.rotate(-Math.PI / 2); rg.shadowBlur = 0;
-  const bars = 96;
-  for(let i = 0; i < bars; i++){
-    const a = i / bars * Math.PI * 2;
-    const n = 0.35 + 0.65 * Math.abs(Math.sin(t * 6 + i * 0.55) * Math.cos(t * 2.3 + i * 0.21));
-    const len = C * (0.012 + energy * n * 0.11);
-    const r0 = C * 0.665;
-    rg.beginPath(); rg.moveTo(Math.cos(a) * r0, Math.sin(a) * r0); rg.lineTo(Math.cos(a) * (r0 + len), Math.sin(a) * (r0 + len));
-    rg.lineWidth = C * 0.009; rg.strokeStyle = cy(0.35 + energy * 0.6 * n); rg.stroke();
+  // the sphere: each point pushed out by a rippling "voice" field
+  const amp = 0.04 + energy * 0.22;
+  for(const q of sphere){
+    const n = Math.sin(q.x * 3.1 + tt * 2.1) * Math.sin(q.y * 3.7 - tt * 1.6) * Math.sin(q.z * 2.9 + tt * 1.2);
+    const k = R * (1 + n * amp) * ease;
+    const tw = 0.6 + 0.4 * Math.sin(tt * 2 + q.tw);
+    put(q.x * k, q.y * k, q.z * k, dot, C * 0.011 * q.s * (1 + energy * 0.4), tw);
   }
-  rg.restore(); rg.shadowBlur = 14;
-  arc(C * 0.655, 0, Math.PI * 2 * ease, 2, cy(0.7));
 
-  // 5. orbiting satellites
-  rg.save(); rg.rotate(T * 0.5);
-  for(let k = 0; k < 3; k++){ const a = k * 2.094; rg.fillStyle = k ? cy(0.95) : am(0.95); rg.beginPath(); rg.arc(Math.cos(a) * C * 0.735, Math.sin(a) * C * 0.735, C * 0.009, 0, 7); rg.fill(); }
-  rg.restore();
-
-  // 6. bracket arcs with end caps
-  rg.save(); rg.rotate(T * 0.08);
-  for(let k = 0; k < 4; k++){
-    const a0 = (k * 90 + 12) * RAD, a1 = (k * 90 + 12 + 66 * ease) * RAD;
-    arc(C * 0.585, a0, a1, 3, cy(0.8));
-    [a0, a1].forEach(a => { rg.beginPath(); rg.moveTo(Math.cos(a) * C * 0.565, Math.sin(a) * C * 0.565); rg.lineTo(Math.cos(a) * C * 0.605, Math.sin(a) * C * 0.605); rg.lineWidth = 3; rg.strokeStyle = cy(0.9); rg.stroke(); });
-  }
-  rg.restore();
-
-  // 7. thinking sweep
+  // amber swirl while thinking: a fast ring of sparks around the equator
   if(mode === "thinking" || spinBoost > 1.5){
-    rg.save(); rg.rotate(t * 4);
-    const sw = rg.createConicGradient ? rg.createConicGradient(0, 0, 0) : null;
-    if(sw){ sw.addColorStop(0, am(0.0)); sw.addColorStop(0.85, am(0.0)); sw.addColorStop(1, am(0.45)); rg.fillStyle = sw;
-      rg.beginPath(); rg.arc(0, 0, C * 0.56, 0, 7); rg.arc(0, 0, C * 0.44, 0, 7, true); rg.fill(); }
-    rg.restore();
+    const n = small ? 60 : 110, s = Math.min(1, (spinBoost - 1) / 3);
+    for(let i = 0; i < n; i++){
+      const a = i / n * 6.283 + t * 3, r = R * (1.22 + 0.04 * Math.sin(i * 1.7 + t * 5));
+      put(Math.cos(a) * r, Math.sin(i * 2.3 + t * 4) * R * 0.05, Math.sin(a) * r, SPR.amber, C * 0.012, 0.85 * s * (0.4 + 0.6 * (i / n)));
+    }
   }
 
-  // 8. notched inner ring
-  rg.save(); rg.rotate(-T * 0.25);
-  arc(C * 0.47, 0, Math.PI * 2 * ease, 4, cy(0.55)); rg.shadowBlur = 0;
-  for(let k = 0; k < 24; k++){ const a = k * 15 * RAD; rg.save(); rg.rotate(a); rg.fillStyle = cy(k % 6 === 0 ? 0.95 : 0.5); rg.fillRect(C * 0.445, -C * 0.006, C * (k % 6 === 0 ? 0.05 : 0.03), C * 0.012); rg.restore(); }
-  rg.restore();
+  // sparks drifting off the sphere (more of them, faster, when there's voice)
+  for(let i = 0; i < sparks.length; i++){
+    const q = sparks[i];
+    if(!reduce) q.d += q.v * dt * (1 + energy * 6);
+    if(q.d > 0.95){ sparks[i] = newSpark(false); continue; }
+    const k = R / 0.42 * q.d * ease, fade = Math.max(0, 1 - (q.d - 0.45) / 0.5);
+    put(q.dx * k, q.dy * k, q.dz * k, i % 9 === 0 ? SPR.amber : dot, C * 0.009 * q.s, fade * 0.9);
+  }
+  rg.globalAlpha = 1;
 
-  // 9. core
-  const core = rg.createRadialGradient(0, 0, 0, 0, 0, C * 0.42);
-  core.addColorStop(0, cy(0.22 + energy * 0.25)); core.addColorStop(0.7, cy(0.06)); core.addColorStop(1, "rgba(0,0,0,0)");
-  rg.fillStyle = core; rg.beginPath(); rg.arc(0, 0, C * 0.42, 0, 7); rg.fill();
-  arc(C * 0.4, 0, Math.PI * 2, 1.5, cy(0.5));
+  // bright heart of the core
+  const core = rg.createRadialGradient(0, 0, 0, 0, 0, R * 0.9);
+  core.addColorStop(0, cy(0.3 + energy * 0.35)); core.addColorStop(0.5, cy(0.06 + energy * 0.08)); core.addColorStop(1, "rgba(0,0,0,0)");
+  rg.fillStyle = core; rg.beginPath(); rg.arc(0, 0, R * 0.9, 0, 7); rg.fill();
 
-  // 10. centre text
+  // name + state, floating in the middle like a hologram label
   rg.globalCompositeOperation = "source-over";
-  rg.shadowBlur = 24; rg.shadowColor = cy(1);
-  rg.fillStyle = `rgba(230,250,255,${0.85 + energy * 0.15})`;
-  rg.font = `700 ${C * 0.105}px Orbitron, Rajdhani, sans-serif`; rg.textAlign = "center"; rg.textBaseline = "middle";
+  rg.shadowBlur = 22; rg.shadowColor = cy(1);
+  rg.fillStyle = `rgba(230,250,255,${0.78 + energy * 0.2})`;
+  rg.font = `700 ${C * 0.085}px Orbitron, Rajdhani, sans-serif`; rg.textAlign = "center"; rg.textBaseline = "middle";
   if("letterSpacing" in rg) rg.letterSpacing = `${C * 0.012}px`;
-  rg.fillText("J.A.R.V.I.S.", C * 0.006, -C * 0.03);
+  rg.fillText("J.A.R.V.I.S.", C * 0.006, -C * 0.025);
   if("letterSpacing" in rg) rg.letterSpacing = `${C * 0.008}px`;
   rg.shadowBlur = 10;
   const label = ($("mode").textContent || "").toUpperCase();
-  rg.font = `${C * 0.036}px "Share Tech Mono", monospace`;
-  rg.fillStyle = mode === "thinking" ? am(0.95) : cy(0.95);
-  rg.fillText(label, 0, C * 0.08);
-  rg.shadowBlur = 0; rg.fillStyle = cy(0.4); rg.fillRect(-C * 0.16, C * 0.035, C * 0.32, 1.5);
+  rg.font = `${C * 0.032}px "Share Tech Mono", monospace`;
+  rg.fillStyle = mode === "thinking" ? "rgba(255,174,52,.95)" : cy(0.95);
+  rg.fillText(label, 0, C * 0.065);
+  rg.shadowBlur = 0; rg.fillStyle = cy(0.35); rg.fillRect(-C * 0.13, C * 0.027, C * 0.26, 1.2);
   if("letterSpacing" in rg) rg.letterSpacing = "0px";
 
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
+
+/* ---------- floating particle field behind the whole dashboard ---------- */
+(() => {
+  const fc = $("field"), fx = fc.getContext("2d");
+  let fw = 0, fh = 0, dots = [];
+  function sizeField(){
+    const k = Math.min(1.5, window.devicePixelRatio || 1);
+    fw = innerWidth; fh = innerHeight; fc.width = Math.round(fw * k); fc.height = Math.round(fh * k); fx.setTransform(k, 0, 0, k, 0, 0);
+    const n = Math.round(Math.min(small ? 55 : 140, fw * fh / 9000));
+    dots = Array.from({ length: n }, () => ({ x: Math.random() * fw, y: Math.random() * fh, z: 0.3 + Math.random() * 0.7,
+      vx: (Math.random() - 0.5) * 6, vy: -3 - Math.random() * 8, tw: Math.random() * 6.28 }));
+  }
+  sizeField(); addEventListener("resize", sizeField);
+  let last = performance.now();
+  function step(now){
+    const dt = Math.min(0.05, (now - last) / 1000); last = now;
+    fx.clearRect(0, 0, fw, fh);
+    fx.globalCompositeOperation = "lighter";
+    const boost = 1 + energy * 3, link = small ? 90 : 120;
+    // faint lines between nearby particles: the holographic "plexus"
+    fx.lineWidth = 0.6;
+    for(let i = 0; i < dots.length; i++) for(let j = i + 1; j < dots.length; j++){
+      const a = dots[i], b = dots[j], dx = a.x - b.x, dy = a.y - b.y, d2 = dx * dx + dy * dy;
+      if(d2 < link * link){ fx.strokeStyle = `rgba(95,220,255,${(1 - Math.sqrt(d2) / link) * 0.12 * Math.min(a.z, b.z)})`; fx.beginPath(); fx.moveTo(a.x, a.y); fx.lineTo(b.x, b.y); fx.stroke(); }
+    }
+    for(const d of dots){
+      if(!reduce){ d.x += d.vx * d.z * dt * boost; d.y += d.vy * d.z * dt * boost; }
+      if(d.y < -10){ d.y = fh + 10; d.x = Math.random() * fw; } if(d.x < -10) d.x = fw + 10; else if(d.x > fw + 10) d.x = -10;
+      const s = 2 + d.z * 7, a = d.z * (0.35 + 0.3 * Math.sin(now / 900 + d.tw));
+      fx.globalAlpha = Math.max(0, a); fx.drawImage(d.z > 0.85 ? SPR.ice : SPR.cyan, d.x - s, d.y - s, s * 2, s * 2);
+    }
+    fx.globalAlpha = 1;
+    if(!reduce) requestAnimationFrame(step);
+  }
+  requestAnimationFrame(step);
+})();
 renderTasks(); renderTimers();
 })();
 </script>

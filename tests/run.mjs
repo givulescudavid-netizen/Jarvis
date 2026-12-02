@@ -219,6 +219,10 @@ console.log("Start screen, voice, wake word, conversation");
   await p.setViewportSize({ width:400, height:850 }); await p.waitForTimeout(300);
   check("no sideways scroll on phones", (await p.evaluate(() => document.documentElement.scrollWidth)) <= 400);
   await p.screenshot({ path: path.join(shots, "phone.png") });
+  // the particle look: glowing particles in the core, and a floating particle field behind the page
+  const lit = await p.evaluate(() => ["reactor", "field"].map(id => { const c = document.getElementById(id), d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data; let n = 0; for(let i = 3; i < d.length; i += 4) if(d[i] > 40) n++; return n; }));
+  check("particle core and background particle field are drawn", lit[0] > 2000 && lit[1] > 50, JSON.stringify(lit));
+  check("particle field sits behind the dashboard and never catches clicks", await p.evaluate(() => { const s = getComputedStyle(document.getElementById("field")); return s.pointerEvents === "none" && s.position === "fixed" && +s.zIndex < 0; }));
   check("no page errors", p.errs.length === 0, p.errs.join(" | "));
   await p.close();
 }
