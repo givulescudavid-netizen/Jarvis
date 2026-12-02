@@ -2578,6 +2578,37 @@ console.log("Judging a deal: the same six steps as the Deal Scout");
   await p.close();
 }
 
+console.log("Jarvis as an app on a phone");
+{
+  const head = fs.readFileSync(path.join(root, "index.html"), "utf8").slice(0, 2000);
+  const man = JSON.parse(fs.readFileSync(path.join(root, "manifest.webmanifest"), "utf8"));
+  check("installable: manifest opens full screen with icons that exist", man.display === "standalone" && man.icons.every(i => fs.existsSync(path.join(root, i.src))));
+  check("iPhone home-screen icon and app tags are there", /apple-touch-icon" sizes="180x180" href="icons\/icon-180\.png"/.test(head) && fs.existsSync(path.join(root, "icons", "icon-180.png")) && /apple-mobile-web-app-capable/.test(head) && /apple-mobile-web-app-title" content="Jarvis"/.test(head));
+  const IPHONE = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1";
+  const ctx = await browser.newContext({ viewport:{ width:390, height:844 }, userAgent:IPHONE, hasTouch:true, isMobile:true });
+  const p = await ctx.newPage(); const errs = []; p.on("pageerror", e => errs.push(e.message));
+  await p.route(/fonts\.(googleapis|gstatic)\.com/, r => r.abort());
+  await p.goto(PAGE); await p.waitForTimeout(800);
+  check("iPhone in Safari: the phone guide says Share → Add to Home Screen", /Share → Add to Home Screen/.test(await p.locator("#phoneHere").textContent()), await p.locator("#phoneHere").textContent());
+  check("…and the computer-only pop-out buttons are hidden", await p.locator("#popBtn").isHidden() && await p.locator("#popBtn2").isHidden());
+  check("…with no sideways scroll", (await p.evaluate(() => document.documentElement.scrollWidth)) <= 390);
+  // the installed home-screen app on an iPhone where listening isn't available
+  const p2 = await ctx.newPage(); p2.on("pageerror", e => errs.push(e.message));
+  await p2.addInitScript(() => { delete window.SpeechRecognition; delete window.webkitSpeechRecognition; Object.defineProperty(navigator, "standalone", { get:() => true }); });
+  await p2.route(/fonts\.(googleapis|gstatic)\.com/, r => r.abort());
+  await p2.goto(PAGE + "?app=1"); await p2.waitForTimeout(800);
+  const msg = await p2.locator("#mcState").textContent();
+  check("…the app's guide says it is installed", /using Jarvis as an app/.test(await p2.locator("#phoneHere").textContent()));
+  check("home-screen app on an iPhone without listening: says how to fix it, not 'use your computer'", /home-screen app/.test(msg) && /Software Update/.test(msg) && !/computer/.test(msg), msg);
+  check("no page errors on iPhone", errs.length === 0, errs.join(" | "));
+  await ctx.close();
+  const pc = await browser.newPage({ viewport:{ width:1440, height:900 } });
+  await pc.route(/fonts\.(googleapis|gstatic)\.com/, r => r.abort());
+  await pc.goto(PAGE); await pc.waitForTimeout(500);
+  check("on a computer the phone guide gives the link to open on the phone", /On your phone, open https:\/\/givulescudavid-netizen\.github\.io\/Jarvis\//.test(await pc.locator("#phoneHere").textContent()));
+  await pc.close();
+}
+
 console.log("The one-file Windows helper carries the current helper code");
 {
   const { buildHelperBat } = await import(pathToFileURL(path.join(root, "local", "build-helper.mjs")).href);

@@ -4,7 +4,11 @@
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#070503">
 <link rel="icon" href="icons/icon-192.png">
-<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" sizes="180x180" href="icons/icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Jarvis">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700&family=Rajdhani:wght@400;500;600&family=Share+Tech+Mono&display=swap">
@@ -404,6 +408,15 @@ ul.disp li .tob{align-self:flex-start;font-size:.75rem;padding:1px 6px}
     <p class="note" id="installNote"></p>
   </section>
 
+  <section id="phoneBox">
+    <h3>Jarvis on your phone</h3>
+    <p class="note" id="phoneHere"></p>
+    <p class="note"><b>iPhone:</b> open the link in <b>Safari</b> → tap the Share button (square with an arrow) → <b>Add to Home Screen</b> → Add.<br>
+    <b>Android:</b> open the link in <b>Chrome</b> → tap <b>Install</b> when it's offered (or ⋮ menu → <b>Add to Home screen</b> / Install app).</p>
+    <p class="note">Your phone keeps its own settings: open ⚙ there, paste your Anthropic API key (easiest: make a new key for the phone on console.anthropic.com) and tap Connect Google. Your memories come along if you use the Jarvis Brain in Google Drive.</p>
+    <p class="note">Phones switch the microphone off when the screen locks or you leave the app, so Jarvis listens only while it's open on screen. Tap the hologram to talk any time.</p>
+  </section>
+
   <section id="lookBox">
     <h3>Look &amp; feel</h3>
     <label class="check"><input type="checkbox" id="nightOn"> Night mode: after 11 PM, or when nobody has touched Jarvis for 10 minutes, dim the dashboard and let the hologram glow softly</label>
@@ -523,7 +536,7 @@ const store = {
   get(k, d){ try{ const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; }catch{ return d; } },
   set(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch{} }
 };
-const VERSION = "2026.12.02.4";
+const VERSION = "2026.12.02.5";
 const REPO = "givulescudavid-netizen/Jarvis";
 
 /* ---------- diagnostics: a small rolling error log for bug reports (never stores keys) ---------- */
@@ -4004,6 +4017,10 @@ function whereAmI(){
   return "this browser";
 }
 const JARVIS_URL = "https://givulescudavid-netizen.github.io/Jarvis/";
+// Phones and tablets (iPads report themselves as a Mac with a touch screen)
+const isIOS = () => /iPhone|iPad|iPod/i.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+const onPhone = isIOS() || /Android|Mobile/i.test(navigator.userAgent);
+const isStandalone = () => matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
 // Mini layout in the pop-out window, the installed app window, or any small window
 const isPopout = /[?&](mini|app)=1/.test(location.search);
 function sizeMode(){ document.documentElement.classList.toggle("mini", (isPopout && innerWidth < 900) || (innerWidth < 560 && innerHeight < 760)); }
@@ -4016,7 +4033,7 @@ function popOut(){
 let installEvt = null;
 // Installed, Jarvis opens in its own window and Chrome lets it talk straight away (no Initialize click)
 addEventListener("beforeinstallprompt", e => { e.preventDefault(); installEvt = e; $("installBtn").hidden = false; if(!isPopout) $("bootInstall").hidden = false; });
-const INSTALLED_TIP = 'Installed ✓ From now on open Jarvis from its icon: it starts in its own window by itself. To have it open when your computer starts: in Chrome go to chrome://apps, right-click Jarvis, tick "Start app when you sign in".';
+const INSTALLED_TIP = onPhone ? "Installed ✓ From now on open Jarvis from its icon on your home screen." : 'Installed ✓ From now on open Jarvis from its icon: it starts in its own window by itself. To have it open when your computer starts: in Chrome go to chrome://apps, right-click Jarvis, tick "Start app when you sign in".';
 addEventListener("appinstalled", () => { $("installBtn").hidden = true; $("bootInstall").hidden = true; $("installNote").textContent = INSTALLED_TIP; $("bootNote").textContent = INSTALLED_TIP; });
 // Remember how long the tab was hidden, so we can explain why Jarvis didn't hear you
 let hiddenSince = 0, toldAboutTabs = false;
@@ -4032,7 +4049,11 @@ document.addEventListener("visibilitychange", () => {
 document.addEventListener("visibilitychange", () => {
   if(document.visibilityState === "visible" && typeof wakeOn !== "undefined" && wakeOn && !recOn && !dormant && $("boot").hidden && mode === "idle"){ logDiag("mic", "tab visible again: restarting listening"); startWake(); }
 });
-function noVoiceMsg(){ return `Listening doesn't work in ${whereAmI()}. Open ${JARVIS_URL} in Google Chrome (or Edge) on your computer. You can still type in settings ⚙.`; }
+function noVoiceMsg(){
+  if(isIOS()) return isStandalone() ? `Listening isn't available in the home-screen app on this iPhone. Update your iPhone (Settings → General → Software Update), or open ${JARVIS_URL} in Safari. You can still type in settings ⚙.` : `Listening doesn't work in ${whereAmI()}. Open ${JARVIS_URL} in Safari on your iPhone. You can still type in settings ⚙.`;
+  if(onPhone) return `Listening doesn't work in ${whereAmI()}. Open ${JARVIS_URL} in Google Chrome on your phone. You can still type in settings ⚙.`;
+  return `Listening doesn't work in ${whereAmI()}. Open ${JARVIS_URL} in Google Chrome (or Edge) on your computer. You can still type in settings ⚙.`;
+}
 let rec = null, recOn = false, convo = false;
 let wakeOn = !!SR, awaiting = false, convoOpen = false, awaitTimer = null;
 const WAKE = /\b(?:(?:hey|hi|ok|okay|yo)[\s,]+)?(?:jarvis|jarvas|jarves|jarviz|jervis|javis|garvis|charvis|harvis|travis)(?:'s)?\b[\s,.!?]*(.*)$/i;
@@ -4724,7 +4745,16 @@ $("popBtn2").onclick = () => { openDrawer(false); popOut(); };
 async function installApp(){ if(!installEvt) return; installEvt.prompt(); const r = await installEvt.userChoice.catch(() => null); if(r?.outcome === "accepted"){ $("installBtn").hidden = true; $("bootInstall").hidden = true; $("installNote").textContent = $("bootNote").textContent = INSTALLED_TIP; } installEvt = null; }
 $("installBtn").onclick = installApp;
 $("bootInstall").onclick = e => { e.stopPropagation(); installApp(); };
-if(window.claude){ $("installBox").hidden = true; $("popBtn").hidden = true; }
+if(window.claude){ $("installBox").hidden = true; $("popBtn").hidden = true; $("phoneBox").hidden = true; }
+// On a phone: the computer-only window tips are hidden, and the phone guide says what to do on this phone
+if(onPhone){
+  $("popBtn").hidden = true; $("popBtn2").hidden = true;
+  $("installBox").querySelector(".note").textContent = "Install Jarvis on your home screen so it opens full screen like an app (see Jarvis on your phone below).";
+}
+$("phoneHere").textContent = isStandalone() ? "✓ You're using Jarvis as an app on this device."
+  : isIOS() ? (whereAmI() === "Safari on iPhone" ? "You're in Safari: tap Share → Add to Home Screen to install Jarvis." : `On iPhone, open ${JARVIS_URL} in Safari to install Jarvis (other iPhone browsers can't listen).`)
+  : onPhone ? "Tap Install below the Initialize button, or the ⋮ menu → Add to Home screen."
+  : `On your phone, open ${JARVIS_URL} and follow the steps for your phone.`;
 if(isPopout) $("popBtn").hidden = true;   // already in its own window (even when made full screen)   // not available inside claude.ai
 $("closeBtn").onclick = () => openDrawer(false);
 document.addEventListener("keydown", e => { if(e.key === "Escape") openDrawer(false); });
@@ -5070,7 +5100,7 @@ addMsg("j","Good to see you, sir. Just say my name.");
   if(wakeOn){ startWake(); document.addEventListener("click", initMicMeter, { once:true }); }
   // In its own window you already clicked ⧉ (or the app icon), so start straight away. If Chrome still wants a click
   // before Jarvis can talk, the welcome fails and the click screen comes back (needsActivation).
-  if(isPopout && !dormant && !$("boot").hidden){ $("bootNote").textContent = "Chrome wants one click in this window before I can talk. Click anywhere."; $("bootBtn").click(); }
+  if(isPopout && !dormant && !$("boot").hidden){ $("bootNote").textContent = onPhone ? "Tap anywhere so your phone lets me talk and listen." : "Chrome wants one click in this window before I can talk. Click anywhere."; $("bootBtn").click(); }
   if(!SR){ addMsg("sys", noVoiceMsg()); micState("error", noVoiceMsg()); }
   logDiag("start", `${whereAmI()}, listening ${SR ? "available" : "NOT available"}, ${location.host || "file"}`);
 })();
