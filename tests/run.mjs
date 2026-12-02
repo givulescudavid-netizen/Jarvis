@@ -2592,7 +2592,13 @@ console.log("Jarvis as an app on a phone");
   check("iPhone in Safari: the phone guide says Share → Add to Home Screen", /Share → Add to Home Screen/.test(await p.locator("#phoneHere").textContent()), await p.locator("#phoneHere").textContent());
   check("…and the computer-only pop-out buttons are hidden", await p.locator("#popBtn").isHidden() && await p.locator("#popBtn2").isHidden());
   check("…with no sideways scroll", (await p.evaluate(() => document.documentElement.scrollWidth)) <= 390);
-  const msg = await p.evaluate(() => { const real = window.matchMedia; window.matchMedia = q => /standalone/.test(q) ? { matches:true } : real(q); const m = noVoiceMsg(); window.matchMedia = real; return m; });
+  // the installed home-screen app on an iPhone where listening isn't available
+  const p2 = await ctx.newPage(); p2.on("pageerror", e => errs.push(e.message));
+  await p2.addInitScript(() => { delete window.SpeechRecognition; delete window.webkitSpeechRecognition; Object.defineProperty(navigator, "standalone", { get:() => true }); });
+  await p2.route(/fonts\.(googleapis|gstatic)\.com/, r => r.abort());
+  await p2.goto(PAGE + "?app=1"); await p2.waitForTimeout(800);
+  const msg = await p2.locator("#mcState").textContent();
+  check("…the app's guide says it is installed", /using Jarvis as an app/.test(await p2.locator("#phoneHere").textContent()));
   check("home-screen app on an iPhone without listening: says how to fix it, not 'use your computer'", /home-screen app/.test(msg) && /Software Update/.test(msg) && !/computer/.test(msg), msg);
   check("no page errors on iPhone", errs.length === 0, errs.join(" | "));
   await ctx.close();
