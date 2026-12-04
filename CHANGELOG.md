@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026.12.04 — Jarvis opens and reads things on your computer
+- **"Jarvis, open Excel"**, "open my Downloads", "open the lease": the computer helper now opens apps, folders and files on your Windows computer, instantly.
+- **"Jarvis, read me the lease"**, "what's in my Downloads?", "what does the inspection report say about the roof?": it reads Word, Excel, PowerPoint, text, PDF and picture files from your Desktop, Documents, Downloads, Pictures, Music, Videos and OneDrive, and answers out loud.
+- If it finds more than one file with that name, Jarvis asks which one.
+- It only opens and reads: it never changes, moves or deletes a file, and never runs a program from a file (apps are opened from the Start menu).
+- **You need the new helper file once:** download "Jarvis helper (Windows)" again (local/HELPER.md, step 4), close the old helper window and double-click the new one. Jarvis tells you if the old one is still running.
+
 ## 2026.12.02.5 — Put Jarvis on your phone as an app
 - **Install Jarvis on your phone's home screen.** It opens full screen with its own icon, like any other app. On iPhone: open the link in Safari → Share → Add to Home Screen. On Android: open it in Chrome → Install.
 - **New in ⚙: "Jarvis on your phone"** with the steps for iPhone and Android, and what to set up on the phone (your API key and Connect Google; memories come along through the Jarvis Brain).

@@ -1,4 +1,8 @@
-# Jarvis helper: bookings and errands done for you (Windows)
+# Jarvis helper: bookings, errands, and your apps and files (Windows)
+
+**Open and read things on your computer:** with the helper running, say "Jarvis, open Excel", "open my Downloads", "open the lease", "read me the lease" or "what's in my Downloads?". It opens apps from the Start menu, and opens or reads files and folders in your Desktop, Documents, Downloads, Pictures, Music, Videos and OneDrive (Word, Excel, PowerPoint, text, PDF and pictures). It only opens and reads: it never changes, moves or deletes a file, and never runs a program from a file. Reading a PDF or a picture uses Claude Code (about a minute); everything else is instant.
+
+**Already had the helper before December 2026?** Download the file again (step 4 below), put it over the old one, close the old helper window and double-click the new file. Your pairing code stays the same.
 
 Besides restaurants, you can ask for other errands in Chrome: look-ups (stock, prices, flights, opening hours) come straight back; bookings, appointments, forms, carts and website contact forms (e.g. contacting a broker on Centris) stop before the final button and Jarvis reads you the details and asks first; your yes finishes it. It never pays or buys, sends emails, texts or social posts, moves money, trades, deletes, or changes accounts.
 
@@ -37,7 +41,7 @@ It never pays: if a restaurant wants a card, a deposit or a no-show fee, Jarvis 
 ## Good to know
 
 - It only listens on your own computer, only answers the Jarvis page, and only with your pairing code.
-- Claude may only use the browser through the helper: it can't run programs or touch your files.
+- For errands, Claude may only use the browser: it can't run programs or touch your files. Opening and reading files is done by the helper itself and only reads; for a PDF or a picture, Claude may only read that one file.
 - Each booking takes a few minutes and uses your Claude plan.
 - Some sites show "are you a robot?" checks or ask you to sign in: Claude stops and Jarvis tells you to finish that one yourself.
 - The pairing code is stored in `%APPDATA%\JarvisHelper\pairing-code.txt`. Delete that file to get a new code.
