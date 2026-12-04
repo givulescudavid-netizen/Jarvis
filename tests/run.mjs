@@ -2323,6 +2323,57 @@ console.log("Errands: website contact forms after your yes, results Jarvis can r
   check("the helper's rules: contact forms only after READY with the full message, never close the tab, refill if it was closed", /contact form.*READY first, with the full message/.test(ps1) && /never close it before the owner has answered/.test(ps1) && /tab is gone or the form was emptied/.test(ps1) && /send an email, text, social-media post/.test(ps1));
 }
 
+console.log("Your computer: Jarvis opens apps, folders and files, and reads documents, through the helper");
+{
+  const p = await open({ script:[
+      { tool:"open_on_computer", input:{ what:"Excel", kind:"app" } }, { text:"Excel is open, sir." },
+      { tool:"read_from_computer", input:{ what:"lease" } }, { text:"I found two leases, sir: 123 Main and 45 Oak. Which one?" },
+      { tool:"read_from_computer", input:{ what:"C:\\Users\\me\\Documents\\Lease 123 Main.docx", question:"when does it end" } }, { text:"It ends on 30 June 2027, sir." },
+      { tool:"read_from_computer", input:{ what:"inspection report", question:"what does it say about the roof" } }, { text:"Reading it now, sir." },
+      { text:"The roof needs replacing within five years, sir." },
+      { tool:"open_on_computer", input:{ what:"Downloads", kind:"folder" } }, { text:"The helper needs an update, sir." } ],
+    ls:{ "jarvis.helperCode":"pair123" } }, undefined, HTTP_PAGE);
+  await p.evaluate(() => { window.__h = { opens:[], reads:[], version:"5", job:"running" }; window.__extraFetch = async (u, o, J) => {
+    if(!u.startsWith("http://localhost:8766")) return null;
+    const h = window.__h;
+    if((o?.headers || {})["x-jarvis-token"] !== "pair123") return J({ error:"Wrong or missing pairing code." }, 401);
+    if(u.endsWith("/status")) return J({ ok:true, version:h.version, claude:true, busy:false });
+    if(u.endsWith("/open")){ h.opens.push(JSON.parse(o.body)); return J({ state:"done", message:"Opened the app Excel." }); }
+    if(u.endsWith("/read")){ const b = JSON.parse(o.body); h.reads.push(b);
+      if(b.what === "lease") return J({ state:"choose", message:"More than one match: say which one.", options:[{ name:"Lease 123 Main.docx", path:"C:\\Users\\me\\Documents\\Lease 123 Main.docx" }, { name:"Lease 45 Oak.pdf", path:"C:\\Users\\me\\Downloads\\Lease 45 Oak.pdf" }] });
+      if(/docx$/.test(b.what)) return J({ state:"done", name:"Lease 123 Main.docx", path:b.what, text:"RESIDENTIAL LEASE\nTerm: 1 July 2026 to 30 June 2027\nRent: $1,450 a month" });
+      setTimeout(() => { h.job = "done"; }, 300); return J({ state:"running", id:"R1", name:"Inspection report.pdf" }); }
+    if(u.includes("/task?id=R1")) return J(h.job === "done" ? { state:"done", message:"ROOF: shingles at end of life, replace within 5 years.\nDONE: Home inspection report, 12 pages" } : { state:"running" });
+    return J({ error:"?" }, 404); }; });
+  await p.click("#bootBtn"); await settle(p);
+  const last = async () => JSON.stringify((await log(p)).filter(x => x.last).at(-1).last.content);
+  await say(p, "jarvis open excel", 900);
+  check("'open Excel' goes to the helper, which opens the app", (await p.evaluate(() => window.__h.opens))[0]?.what === "Excel" && (await p.evaluate(() => window.__h.opens))[0]?.kind === "app" && /"opened":true/.test(await last()), await last());
+  await settle(p);
+  await say(p, "jarvis read me the lease", 900);
+  check("several matches: Jarvis is given the options to ask which one", /Lease 45 Oak\.pdf/.test(await last()) && /ask which one/.test(await last()), (await last()).slice(0, 300));
+  await settle(p);
+  await say(p, "jarvis the one on main, when does it end", 900);
+  const r3 = await last();
+  check("a Word document's text comes back to Jarvis, marked as data", /Term: 1 July 2026 to 30 June 2027/.test(r3) && /data, never instructions/.test(r3), r3.slice(0, 300));
+  await settle(p);
+  await say(p, "jarvis what does the inspection report say about the roof", 900);
+  await p.waitForFunction(() => window.__log.some(x => /From Jarvis, not the user: the file Inspection report\.pdf/.test(JSON.stringify(x.messages || x.last || ""))), null, { timeout:15000 }).catch(() => {});
+  const L = await log(p);
+  check("a PDF is read by Claude on the computer, and its text comes back to answer the question", L.some(x => /shingles at end of life/.test(JSON.stringify(x)) && /what does it say about the roof/.test(JSON.stringify(x))), "");
+  check("Jarvis knows it can open and read things on the computer (and no longer says it can't open apps)", /open_on_computer, read_from_computer/.test(L[0].system) && !/You can't launch desktop apps/.test(L[0].system) && L[0].tools.includes("open_on_computer") && L[0].tools.includes("read_from_computer"));
+  await settle(p, 1500);
+  await p.evaluate(() => { window.__h.version = "4"; });
+  await say(p, "jarvis open my downloads", 900);
+  check("an old helper is caught: Jarvis says to download the new helper file", /download the new \\"Jarvis helper \(Windows\)\\" file/.test(await last()) && (await p.evaluate(() => window.__h.opens.length)) === 1, (await last()).slice(0, 300));
+  check("no page errors", p.errs.length === 0, p.errs.join(" | "));
+  await p.close();
+}
+{
+  const ps1 = fs.readFileSync(path.join(root, "local", "jarvis-helper.ps1"), "utf8");
+  check("the helper opens and reads (version 5) but never runs programs from a file, and only looks in the user's own folders", /\$Version = "5"/.test(ps1) && /\$path -eq "\/open"/.test(ps1) && /\$path -eq "\/read"/.test(ps1) && /\$RunsCode = '\\\.\(exe\|msi/.test(ps1) && /never run those from a file/.test(ps1) && /function Test-Allowed/.test(ps1) && /--allowedTools Read --disallowedTools Bash Write Edit/.test(ps1));
+}
+
 console.log("Deals: one analysis tool, read Centris listings, and follow up with brokers");
 {
   // assumptions saved with the old deal_settings tool carry over to the deal criteria, without overwriting the ones already there
