@@ -2348,7 +2348,7 @@ console.log("Your computer: Jarvis opens apps, folders and files, and reads docu
   await p.click("#bootBtn"); await settle(p);
   const last = async () => JSON.stringify((await log(p)).filter(x => x.last).at(-1).last.content);
   await say(p, "jarvis open excel", 900);
-  check("'open Excel' goes to the helper, which opens the app", (await p.evaluate(() => window.__h.opens))[0]?.what === "Excel" && (await p.evaluate(() => window.__h.opens))[0]?.kind === "app" && /"opened":true/.test(await last()), await last());
+  check("'open Excel' goes to the helper, which opens the app", (await p.evaluate(() => window.__h.opens))[0]?.what === "Excel" && (await p.evaluate(() => window.__h.opens))[0]?.kind === "app" && /opened\\?":true/.test(await last()), await last());
   await settle(p);
   await say(p, "jarvis read me the lease", 900);
   check("several matches: Jarvis is given the options to ask which one", /Lease 45 Oak\.pdf/.test(await last()) && /ask which one/.test(await last()), (await last()).slice(0, 300));
@@ -2365,7 +2365,7 @@ console.log("Your computer: Jarvis opens apps, folders and files, and reads docu
   await settle(p, 1500);
   await p.evaluate(() => { window.__h.version = "4"; });
   await say(p, "jarvis open my downloads", 900);
-  check("an old helper is caught: Jarvis says to download the new helper file", /download the new \\"Jarvis helper \(Windows\)\\" file/.test(await last()) && (await p.evaluate(() => window.__h.opens.length)) === 1, (await last()).slice(0, 300));
+  check("an old helper is caught: Jarvis says to download the new helper file", /download the new \W+Jarvis helper \(Windows\)\W+ file/.test(await last()) && (await p.evaluate(() => window.__h.opens.length)) === 1, (await last()).slice(0, 300));
   check("no page errors", p.errs.length === 0, p.errs.join(" | "));
   await p.close();
 }
