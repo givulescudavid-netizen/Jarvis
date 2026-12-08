@@ -1,5 +1,16 @@
 # Changelog
 
+## 2026.12.08 — Go deep on your stocks: theses, reverse DCF, scenarios and a devil's advocate
+- **Your thesis, kept and checked.** Tell Jarvis why you own a stock ("I own Microsoft because…"). It writes a short thesis with you: why, the 3 to 5 things that must stay true, and what would make you sell. It's saved in your Jarvis Brain sheet (new "Theses" tab), so your phone has it too.
+- **After every earnings report** your briefing says when a stock you have a thesis on just reported. Say "is my thesis still intact?" and Jarvis checks each point against the results, news and the call, then tells you "thesis intact", "one to watch" or "point 2 is breaking".
+- **"What's the market pricing in for Wise?"** A reverse DCF: Jarvis works out the growth the current price assumes and compares it with the company's past.
+- **Exact numbers from the filings.** For US-listed companies, DCF historicals now come straight from the SEC filings (10-K and 10-Q), with the year and a link, instead of from a web search. Jarvis can also open the filing to read the risks and the business sections.
+- **Bear, base and bull in one go.** Agree the odds and what changes, and Jarvis runs all three in your DCF sheet, gives each value and the weighted one, then puts your sheet back exactly as it was.
+- **"What matters most in this DCF?"** Jarvis nudges each key assumption and tells you which two move the price the most.
+- **"Attack my thesis."** Jarvis argues the bear case like a sharp short seller would (numbers, risks from the 10-K, competitors, any short report) and saves the strongest points with your thesis.
+- **Your fair value over time.** Each finished DCF or scenario run can be logged on the thesis, so "how has my fair value moved?" gets an answer like "400 → 440 since September".
+- As always: information and reasoning, never investment advice. You decide.
+
 ## 2026.12.04 — Jarvis opens and reads things on your computer
 - **"Jarvis, open Excel"**, "open my Downloads", "open the lease": the computer helper now opens apps, folders and files on your Windows computer, instantly.
 - **"Jarvis, read me the lease"**, "what's in my Downloads?", "what does the inspection report say about the roof?": it reads Word, Excel, PowerPoint, text, PDF and picture files from your Desktop, Documents, Downloads, Pictures, Music, Videos and OneDrive, and answers out loud.

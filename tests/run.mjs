@@ -75,7 +75,7 @@ function fakes({ mcp = false, script = [], slowVoice = false, eleven = false, ev
       if(window.__extraFetch){ const r = await window.__extraFetch(u, o, J); if(r) return r; }
       if(u.includes("api.anthropic.com")){
         const body = JSON.parse(o.body); body.tools ||= []; window.__log.push({ tools: body.tools.map(t => t.name), server: body.tools.filter(t => t.type), last: body.messages.at(-1), msgs: body.messages, system: Array.isArray(body.system) ? body.system.map(b => b.text).join("") : body.system, sysBlocks: body.system, cache: body.cache_control, toolCache: body.tools.filter(t => t.cache_control).map(t => t.name), stream: body.stream, model: body.model, beta: o.headers["anthropic-beta"] || "" });
-        const st = script[call++] || { text: "Done." };
+        const st = (window.__next && window.__next.length ? window.__next.shift() : script[call++]) || { text: "Done." };
         if(st.delay) await new Promise(r => setTimeout(r, st.delay));
         if(st.err) return J({ error:{ message: st.err } }, st.status || 400);
         if(st.raw) return J(st.raw);
@@ -697,6 +697,125 @@ console.log("Finance: DCF co-pilot, markets, comps, price alerts");
   const comps = (await p.evaluate(() => window.__sheetsLog)).find(x => /COMPS1\/values:batchUpdate/.test(x.u));
   check("comps: new sheet with tickers, P/E, EV/EBITDA and medians", comps && JSON.stringify(comps.body).includes("NVIDIA Corp") && JSON.stringify(comps.body).includes("55.2") && JSON.stringify(comps.body).includes("=MEDIAN(E2:E3)"));
   check("Jarvis is told it can do DCFs and markets, without investment advice", /DCF co-pilot/.test((await log(p))[0].system) && /Never present anything as investment advice/.test((await log(p))[0].system));
+  check("no page errors", p.errs.length === 0, p.errs.join(" | "));
+  await p.close();
+}
+
+console.log("Investing deeper: theses, reverse DCF, SEC filings, scenarios, sensitivity");
+{
+  // A fake DCF sheet that really recalculates: implied price = 100 × (1 + 5 × growth) × (0.09 / WACC)
+  const p = await open({ googleBefore:true, ls:{ "jarvis.fhKey":"fh-test", "jarvis.watch":[{ symbol:"MSFT", owned:true, fired:{} }],
+    "jarvis.dcfTemplate":{ file_id:"T1", title:"My DCF", inputs:[{ name:"Revenue growth", cell:"Inputs!C8" }, { name:"WACC", cell:"Inputs!C20" }, { name:"Revenue last year (historical)", cell:"Inputs!C5" }], outputs:[{ name:"Implied share price", cell:"DCF!H40" }] },
+    "jarvis.myFiles":[{ id:"COPY1", name:"DCF: Microsoft", kind:"dcf", company:"Microsoft", ticker:"MSFT", created:1 }] },
+    script:[],
+    extraFetch: String(async (u, o, J) => {
+      window.__cells ||= { "Inputs!C8":0.1, "Inputs!C20":0.09, "Inputs!C5":"=Hist!B2" };
+      window.__writes ||= [];
+      if(u.includes("finnhub.io")){
+        if(u.includes("financials-reported")){
+          const rep = (y, rev, opi, ocf, capex) => ({ accessNumber:`0000950170-${y}-000001`, year:y, quarter:0, form:"10-K", endDate:`${y}-06-30 00:00:00`, filedDate:`${y}-07-30 00:00:00`,
+            report:{ ic:[{ concept:"us-gaap_RevenueFromContractWithCustomerExcludingAssessedTax", value:rev }, { concept:"us-gaap_OperatingIncomeLoss", value:opi }, { concept:"us-gaap_IncomeTaxExpenseBenefit", value:19e9 }, { concept:"us-gaap_IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest", value:107e9 }, { concept:"us-gaap_EarningsPerShareDiluted", value:11.8 }],
+              cf:[{ concept:"us-gaap_NetCashProvidedByUsedInOperatingActivities", value:ocf }, { concept:"us-gaap_PaymentsToAcquirePropertyPlantAndEquipment", value:capex }],
+              bs:[{ concept:"us-gaap_CashAndCashEquivalentsAtCarryingValue", value:18e9 }, { concept:"us-gaap_LongTermDebtNoncurrent", value:42e9 }] } });
+          return J({ cik:"789019", data:[rep(2023, 211.9e9, 88.5e9, 87.6e9, 28.1e9), rep(2024, 245.1e9, 109.4e9, 118.5e9, 44.5e9)] });
+        }
+        if(u.includes("calendar/earnings")) return J({ earningsCalendar: new URL(u).searchParams.get("from") < new Date().toISOString().slice(0, 10) ? [{ date:new Date(Date.now() - 2 * 864e5).toISOString().slice(0, 10), symbol:"MSFT" }] : [] });
+        if(u.includes("stock/earnings")) return J([{ period:"2026-09-30", actual:3.3, estimate:3.1, surprisePercent:6.4 }]);
+        if(u.includes("company-news")) return J([{ headline:"Microsoft cloud revenue jumps", source:"Reuters", datetime:Date.now() / 1000 }]);
+        if(u.includes("/quote")) return J({ c:100, d:0, dp:0, pc:100 });
+        if(u.includes("stock/metric")) return J({ metric:{ peTTM:35 } });
+        return J({});
+      }
+      if(u.includes("sheets.googleapis.com/v4/spreadsheets/COPY1")){
+        const price = () => 100 * (1 + 5 * Number(window.__cells["Inputs!C8"])) * (0.09 / Number(window.__cells["Inputs!C20"]));
+        if(u.includes("values:batchUpdate")){
+          const b = JSON.parse(o.body); window.__writes.push(b.data);
+          b.data.forEach(d => { const v = d.values[0][0]; window.__cells[d.range] = typeof v === "string" && /%$/.test(v) ? parseFloat(v) / 100 : v; });
+          return J({});
+        }
+        if(u.includes("values:batchGet")){
+          const ranges = new URL(u).searchParams.getAll("ranges");
+          return J({ valueRanges: ranges.map(r => ({ values:[[ r === "DCF!H40" ? "$" + price().toFixed(2) : window.__cells[r] ]] })) });
+        }
+      }
+      return null;
+    }) }, undefined, HTTP_PAGE);
+  // Each step: the fake Claude calls one tool, then answers; the tool's result is read from the next request
+  const steps = [
+      ["thesis_save", { symbol:"msft", company:"Microsoft", why:"Azure and Office are a toll road on business software", drivers:["Azure grows 25%+", "Operating margin stays above 40%"], sell_if:["Azure growth below 15% for two quarters"] }],
+      ["sec_financials", { symbol:"MSFT" }],
+      ["reverse_dcf", { solve:"value", growth:12, revenue:1000, shares:100, net_debt:200, fcf_margin:20, wacc:9, terminal_growth:2.5, years:10 }],
+      ["reverse_dcf", { solve:"growth", price:"PRICE", historical_growth:8, revenue:1000, shares:100, net_debt:200, fcf_margin:20, wacc:9, terminal_growth:2.5, years:10 }],
+      ["reverse_dcf", { solve:"margin", growth:12, price:"PRICE", revenue:1000, shares:100, net_debt:200, wacc:9, terminal_growth:2.5, years:10 }],
+      ["reverse_dcf", { solve:"growth", price:50, revenue:1000, shares:100, fcf_margin:20, wacc:2 }],
+      ["dcf_scenarios", { file_id:"COPY1", scenarios:[
+        { name:"Bear", probability:25, values:[{ cell:"Inputs!C8", value:"0%" }, { cell:"Inputs!C20", value:"10%" }] },
+        { name:"Base", probability:50, values:[{ cell:"Inputs!C8", value:"10%" }] },
+        { name:"Bull", probability:25, values:[{ cell:"Inputs!C8", value:"20%" }, { cell:"Inputs!C5", value:999 }] } ] }],
+      ["dcf_sensitivity", { file_id:"COPY1" }],
+      ["dcf_scenarios", { file_id:"TEMPLATE", scenarios:[{ name:"a", values:[] }, { name:"b", values:[] }] }],
+      ["thesis_check", { symbol:"MSFT" }],
+      ["whats_important", {}],
+      ["thesis_record", { symbol:"MSFT", verdict:"watch", summary:"Azure slowed to 22%", drivers:[{ n:1, status:"watch", note:"22% this quarter" }, { n:2, status:"intact" }], fair_value:{ value:400, currency:"usd", method:"DCF base case", price:380 } }],
+      ["thesis_record", { symbol:"MSFT", fair_value:{ value:440, currency:"USD", method:"probability-weighted" }, bear_points:["Azure growth is decelerating"] }],
+      ["thesis_get", { symbol:"MSFT" }],
+      ["whats_important", {}] ];
+  await p.evaluate(() => {});
+  const run = async (i, patch) => {
+    const [tool, input] = steps[i];
+    const inp = JSON.parse(JSON.stringify(input).replace('"PRICE"', String(patch ?? 0)));
+    await p.evaluate(([tool, inp]) => { window.__next = [{ tool, input:inp }, { text:"Done, sir." }]; }, [tool, inp]);
+    await say(p, "jarvis step " + i, 400);
+    for(let k = 0; k < 40; k++){ const l = await log(p); const c = l.at(-1)?.last?.content; if(Array.isArray(c) && c.some(x => x.type === "tool_result") && JSON.stringify(l.at(-1).msgs).includes("step " + i)) break; await p.waitForTimeout(150); }
+    const c = (await log(p)).at(-1).last.content.find(x => x.type === "tool_result");
+    const t = typeof c.content === "string" ? c.content : (c.content || []).map(x => x.text).join("");
+    try{ return JSON.parse(t); }catch{ return t; }
+  };
+  await p.click("#bootBtn"); await settle(p, 1000);
+  await run(0);
+  const th = await p.evaluate(() => JSON.parse(localStorage.getItem("jarvis.theses")));
+  check("thesis: saved with its drivers and sell-if", th?.MSFT?.drivers?.length === 2 && th.MSFT.drivers[0].status === "untested" && /15%/.test(th.MSFT.sell_if[0]), JSON.stringify(th));
+  check("thesis: the buy-the-dip check gets the same reasons", /toll road/.test(await p.evaluate(() => JSON.parse(localStorage.getItem("jarvis.watch"))[0].thesis || "")));
+  const L = await log(p);
+  check("thesis tools, reverse DCF, filings, scenarios and sensitivity are offered to Claude", ["thesis_save", "thesis_get", "thesis_check", "thesis_record", "reverse_dcf", "sec_financials", "dcf_scenarios", "dcf_sensitivity"].every(n => L[0].tools.includes(n)));
+  check("Claude is told how to check theses, play devil's advocate and run reverse DCFs (and that it's not advice)", /Devil's advocate/.test(L[0].system) && /thesis_checks_due/.test(L[0].system) && /reverse_dcf/.test(L[0].system) && /never investment advice/.test(L[0].system));
+  check("Claude may open SEC filings", JSON.stringify(L[0].server.find(t => t.name === "web_fetch")?.allowed_domains || []).includes("sec.gov"));
+
+  // SEC filings
+  const sec = await run(1);
+  const fy = sec.periods[0];
+  check("SEC filings: newest year first, in millions, with free cash flow, margins, tax rate, net debt and growth", fy.period === "FY2024" && fy.revenue === 245100 && fy.free_cash_flow === 74000 && fy.operating_margin_pct === 44.63 && fy.tax_rate_pct === 17.76 && fy.net_debt === 24000 && fy.revenue_growth_pct === 15.67, JSON.stringify(fy));
+  check("SEC filings: links to the filing on sec.gov", fy.source === "https://www.sec.gov/Archives/edgar/data/789019/00009501702024000001/" && fy.form === "10-K");
+
+  // Reverse DCF: the growth it finds gives back today's price
+  const rd = { v:await run(2) }; rd.g = await run(3, rd.v.value_per_share); rd.m = await run(4, rd.v.value_per_share); rd.err = String(await run(5));
+  check("reverse DCF: finds the growth the price implies (round trip)", /^12%/.test(rd.g.implied_growth) && /faster/.test(rd.g.vs_history), JSON.stringify(rd.g));
+  check("reverse DCF: finds the margin the price implies", rd.m.implied_fcf_margin === "20%", JSON.stringify(rd.m));
+  check("reverse DCF: refuses a WACC below terminal growth", /must be above/.test(rd.err));
+
+  // Scenarios: each scenario's price, the weighted value, and the sheet put back exactly (formula included)
+  const sc = await run(6);
+  const cells = await p.evaluate(() => window.__cells);
+  check("scenarios: a value for each, weighted by your odds, against today's price", sc.scenarios.map(s => s.implied).join(",") === "$90.00,$150.00,$200.00" && sc.probability_weighted === 147.5 && sc.weighted_vs_price === "+47.5%", JSON.stringify(sc));
+  check("scenarios: the sheet goes back to the base case, formulas included", cells["Inputs!C8"] === 0.1 && cells["Inputs!C20"] === 0.09 && cells["Inputs!C5"] === "=Hist!B2", JSON.stringify(cells));
+  const sens = await run(7);
+  check("sensitivity: ranks the assumptions that move the price most (WACC before growth), skips historicals", sens.ranked_by_impact[0].input === "WACC" && sens.ranked_by_impact[1].input === "Revenue growth" && sens.ranked_by_impact.length === 2, JSON.stringify(sens));
+  check("sensitivity: the sheet is put back", (await p.evaluate(() => window.__cells))["Inputs!C20"] === 0.09 && (await p.evaluate(() => window.__cells))["Inputs!C8"] === 0.1);
+  const refused = String(await run(8));
+  check("scenarios: never on a sheet Jarvis didn't make", /only edits spreadsheets it created/.test(refused));
+
+  // Checks and fair value history
+  const chk = await run(9);
+  check("thesis check: gathers filed quarters, EPS surprises and news", chk.eps_surprises[0].surprise_pct === 6.4 && /cloud revenue/.test(JSON.stringify(chk.news_last_month)) && Array.isArray(chk.latest_filings.periods), JSON.stringify(chk).slice(0, 300));
+  const due1 = (await run(10)).thesis_checks_due?.stocks || [];
+  check("after results: the briefing flags the thesis for a check, and its DCF for a refresh", due1.length === 1 && due1[0].symbol === "MSFT" && due1[0].has_dcf === true, JSON.stringify(due1));
+  await run(11);
+  const r2 = await run(12);
+  check("fair values build a history and say how much they moved", r2.fair_value_moved?.startsWith("+10%"), JSON.stringify(r2));
+  const g = await run(13);
+  check("thesis: drivers, checks, bear case and fair value history read back", g.drivers[0].status === "watch" && g.checks[0].verdict === "watch" && g.fair_value_history.length === 2 && g.bear_case.length === 1 && /400 → 440 USD/.test(g.fair_value_change), JSON.stringify(g));
+  const wi = await run(14);
+  check("briefing: no thesis flag once it's been checked", wi && !wi.thesis_checks_due, JSON.stringify(wi).slice(0, 200));
   check("no page errors", p.errs.length === 0, p.errs.join(" | "));
   await p.close();
 }
@@ -1611,7 +1730,7 @@ console.log("Centris deals and the on-screen panel");
   const diag = JSON.stringify(await p.evaluate(() => JSON.parse(localStorage.getItem("jarvis.diag") || "[]")));
   check("problem reports say which listing pages opened and which failed, and why", /couldn't open consumersharingqc\.centris\.ca\/api\/Retrieve\/abc\/\?id=25265270: url_not_accessible/.test(diag) && /opened www\.centris\.ca\/fr\/plex~a-vendre~montreal\/21808900/.test(diag) && !/899 000/.test(diag), diag.slice(-600));
   const wf = L[0].server.find(t => t.name === "web_fetch");
-  check("Centris: Claude can open listing pages (web fetch, centris.ca, duproprio.com and CMHC only) and is told to read price, rents, taxes and utilities there", !!wf && /^web_fetch_2026/.test(wf.type) && JSON.stringify(wf.allowed_domains) === '["centris.ca","duproprio.com","cmhc-schl.gc.ca"]' && wf.max_uses > 0
+  check("Centris: Claude can open listing pages (web fetch, centris.ca, duproprio.com, CMHC and SEC filings only) and is told to read price, rents, taxes and utilities there", !!wf && /^web_fetch_2026/.test(wf.type) && JSON.stringify(wf.allowed_domains) === '["centris.ca","duproprio.com","cmhc-schl.gc.ca","sec.gov"]' && wf.max_uses > 0
     && /web_fetch/.test(L[0].system) && /taxes/.test(L[0].system) && /energy/.test(L[0].system), JSON.stringify(wf));
   check("…reads the whole email with the listing link (and drops other links) plus the saved criteria", /Potential gross revenue \$72,000/.test(sent) && /centris\.ca\/en\/4plex~for-sale~montreal-rosemont\/12345678/.test(sent) && !/evil\.example/.test(sent) && /min_cap_rate/.test(sent), sent.slice(0, 600));
   check("deal numbers: cap rate, Canadian mortgage payment, cash flow, verdict", /\\"cap_rate_pct\\":5\.92/.test(sent) && /\\"mortgage_monthly\\":3981/.test(sent) && /\\"cash_flow_monthly\\":453/.test(sent) && /\\"price_per_door\\":224750/.test(sent) && /\\"verdict\\":\\"good\\"/.test(sent), sent.slice(-900));
@@ -2611,7 +2730,7 @@ console.log("DuProprio alert emails are read alongside Centris");
   check("DuProprio: its alert emails are searched too", (await p.evaluate(() => window.__gq)).some(q => /^from:duproprio/.test(q)));
   check("…each listing comes with its duproprio.com page (unsubscribe links and account emails left out)", /"site":"DuProprio"/.test(r) && /Triplex à vendre - 1234 Rue Fake/.test(r) && (r.match(/hab-1234-rue-fake-1098765/g) || []).length >= 1 && !/"listing":"[^"]*désabonner/i.test(r) && !/Verification/.test(r), r.slice(0, 500));
   const fetchTool = L.find(x => x.server?.length)?.server.find(t => /web_fetch/.test(t.type));
-  check("…and Claude may open duproprio.com pages (still nothing else)", fetchTool && JSON.stringify(fetchTool.allowed_domains) === '["centris.ca","duproprio.com","cmhc-schl.gc.ca"]', JSON.stringify(fetchTool));
+  check("…and Claude may open duproprio.com pages (still nothing else)", fetchTool && JSON.stringify(fetchTool.allowed_domains) === '["centris.ca","duproprio.com","cmhc-schl.gc.ca","sec.gov"]', JSON.stringify(fetchTool));
   check("no page errors", p.errs.length === 0, p.errs.join(" | "));
   await p.close();
 }
