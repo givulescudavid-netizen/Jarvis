@@ -537,7 +537,7 @@ const store = {
   get(k, d){ try{ const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; }catch{ return d; } },
   set(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch{} }
 };
-const VERSION = "2026.12.21.2";
+const VERSION = "2026.12.21.3";
 const REPO = "givulescudavid-netizen/Jarvis";
 
 /* ---------- diagnostics: a small rolling error log for bug reports (never stores keys) ---------- */
@@ -2733,7 +2733,7 @@ const DCF_ROWS = {
   g:/^(?:terminal|perpetual|perpetuity|long[- ]term) growth(?: rate)?$/i, multiple:/^(?:exit|terminal) .*multiple/i,
   revenue:/^(?:total |net )?(?:revenues?|sales)$/i, cogs:/^cost of (?:sales|revenues?|goods)/i, ebit:/^(?:ebit|operating (?:income|profit)|income from operations)$/i, tax:/^(?:effective )?tax rate$/i,
   da:/^(?:d&a|depreciation(?: (?:and|&) amorti[sz]ation)?)$/i, ebitda:/^ebitda$/i, nopat:/^nopat$/i, capex:/^(?:capex|capital expenditures?)$/i, nwc:/^(?:change|increase) in (?:nwc|net working capital|working capital)/i,
-  fcf:/^(?:unlevered free cash flow|unlevered fcf|ufcf|fcff|free cash flow(?: to firm)?)$/i, period:/^(?:discount )?period$/i, implied:/^(?:implied|fair) (?:share price|value per share|price)|^value per share/i };
+  fcf:/^(?:unlevered free cash flow|unlevered fcf|ufcf|fcff|free cash flow(?: to firm)?)$/i, period:/^(?:discount )?period$/i, tv_period:/^period,? (?:for )?terminal value$/i, implied:/^(?:implied|fair) (?:share price|value per share|price)|^value per share/i };
 function mapDcf(grid){
   const yearOf = x => { const m = String(x ?? "").trim().match(/^(?:FY\s?)?(20\d\d|\d\d)\s?(A|E|P|F)?$/i); return m && (m[1].length === 4 || /^FY|[AEPF]$/i.test(String(x).trim())) ? { y:m[1].length === 2 ? 2000 + Number(m[1]) : Number(m[1]), kind:(m[2] || "").toUpperCase() } : null; };
   let best = null;
@@ -2756,14 +2756,17 @@ function mapDcf(grid){
   return { tab, row, at, one, cell, formula, actual:years.filter(x => !x.forecast), forecast:years.filter(x => x.forecast && hasFcf(x.c)) };
 }
 /* The price, worked out again from the sheet's own rows. adj changes one thing at a time, to say what a mistake is worth. */
+// a "Period, terminal value" row can hold two timings, one per method (perpetuity, exit): the exit one is the last
+const tvPeriod = m => "tv_period" in m.row ? m.tab.v[m.row.tv_period].filter(x => typeof x === "number").at(-1) ?? null : null;
 function repriceDcf(m, adj = {}){
   const f = m.forecast, wacc = m.one("wacc") + (adj.wacc || 0), g = m.one("g"), mult = m.one("multiple"), shares = adj.shares || m.one("shares");
   if(!f.length || !(wacc > 0) || !shares) return null;
   const flows = f.map((x, i) => ({ t:m.at("period", x.c) ?? i + 1, cf:m.at("fcf", x.c) - (adj.noDoubleDA ? (m.at("da", x.c) || 0) * (1 - (m.at("tax", x.c) ?? 0.25)) : 0), ebitda:(m.at("ebitda", x.c) ?? NaN) - (adj.noDoubleDA ? m.at("da", x.c) || 0 : 0) }));
   const pv = flows.reduce((a, x) => a + x.cf / Math.pow(1 + wacc, x.t), 0), end = flows.at(-1), d = Math.pow(1 + wacc, end.t);
   const net = (adj.net_debt ?? Math.abs(m.one("debt") || 0) - (m.one("cash") || 0)) + (adj.minority ?? Math.abs(m.one("minority") || 0));
-  const share = tv => (pv + tv / d - net) / shares, tvP = g !== null && wacc > g ? end.cf * (1 + g) / (wacc - g) : null, tvX = mult && end.ebitda > 0 ? end.ebitda * mult : null;
-  return { perpetuity:tvP === null ? null : share(tvP), exit:tvX === null ? null : share(tvX), tv_share:tvP === null ? null : tvP / d / (pv + tvP / d),
+  // mid-year models: the exit multiple is a price at the end of the last year, half a year after its cash flow
+  const dX = Math.pow(1 + wacc, tvPeriod(m) ?? end.t), share = (tv, by = d) => (pv + tv / by - net) / shares, tvP = g !== null && wacc > g ? end.cf * (1 + g) / (wacc - g) : null, tvX = mult && end.ebitda > 0 ? end.ebitda * mult : null;
+  return { perpetuity:tvP === null ? null : share(tvP), exit:tvX === null ? null : share(tvX, dX), tv_share:tvP === null ? null : tvP / d / (pv + tvP / d),
     implied_multiple:tvP !== null && end.ebitda > 0 ? tvP / end.ebitda : null, implied_growth:tvX === null ? null : (tvX * wacc - end.cf) / (tvX + end.cf) };
 }
 async function dcfAudit({file_id, risk_free_now, fiscal_year_end_month}){
@@ -2897,8 +2900,8 @@ function priceWith(m, d, n = {}){
   const N = d.years.length, wacc = n.wacc ?? m.one("wacc"), g = n.g ?? m.one("g"), mult = n.multiple ?? m.one("multiple"), shares = m.one("shares"), mine = cagr(d.years.map(y => y.growth)), k = n.growth === undefined ? 1 : (1 + n.growth) / (1 + mine), dm = n.margin === undefined ? 0 : n.margin - d.years.at(-1).margin;
   let rev = d.start, pv = 0, fcf = 0, ebitda = 0, t = 0;
   d.years.forEach((y, i) => { const r = rev * (1 + y.growth) * k, ebit = r * (y.margin + dm * (i + 1) / N); fcf = ebit * (1 - y.tax) + r * (y.da - y.capex) + (r - rev) * y.nwc + y.rest; ebitda = ebit + r * y.da + y.ebitdaAdj; t = y.t; pv += fcf / Math.pow(1 + wacc, t); rev = r; });
-  const net = Math.abs(m.one("debt") || 0) - (m.one("cash") || 0) + Math.abs(m.one("minority") || 0), f = Math.pow(1 + wacc, t), share = tv => (pv + tv / f - net) / shares;
-  return { perpetuity:g !== null && wacc > g ? share(fcf * (1 + g) / (wacc - g)) : null, exit:mult && ebitda > 0 ? share(ebitda * mult) : null };
+  const net = Math.abs(m.one("debt") || 0) - (m.one("cash") || 0) + Math.abs(m.one("minority") || 0), f = Math.pow(1 + wacc, t), fX = Math.pow(1 + wacc, tvPeriod(m) ?? t), share = (tv, by = f) => (pv + tv / by - net) / shares;
+  return { perpetuity:g !== null && wacc > g ? share(fcf * (1 + g) / (wacc - g)) : null, exit:mult && ebitda > 0 ? share(ebitda * mult, fX) : null };
 }
 const midOf = xs => { const a = xs.filter(x => typeof x === "number" && isFinite(x)).sort((x, y) => x - y); return a.length ? (a[(a.length - 1) >> 1] + a[a.length >> 1]) / 2 : null; };
 async function dcfMdReview({file_id, peers, my_numbers, risk_free_now}){
