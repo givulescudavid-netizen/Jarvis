@@ -897,6 +897,21 @@ console.log("DCF check-up and holdings review");
   check("holdings: finds the sheet, counts only what's owned, and keeps gold apart", h.holdings?.length === 3 && h.stocks_cad === 4000 && h.everything_cad === 10000 && h.other_assets[0].share_of_everything === "60%", JSON.stringify(h).slice(0, 500));
   check("holdings: flags a bear case above the price, a near add level and an off-target weight", /below its own bear case/.test(one("Acme").flags) && /within 5% of the add level/.test(one("Acme").flags) && /1,400 short/.test(one("Acme").flags), JSON.stringify(one("Acme")));
   check("holdings: flags a price above base and a missing bear case", /11.1% above the base/.test(one("Beta").flags) && /no bear or bull/.test(one("Solo").flags) && h.if_all_reach.bear.left_out[0] === "Solo" && h.if_all_reach.bear.then_cad === 1900, JSON.stringify(h.if_all_reach));
+  // MD review: first the evidence, then Jarvis's own numbers priced next to the user's
+  const ev = await call("dcf_md_review", { file_id:"GOOD" });
+  check("MD review: rebuilds the user's own value from its drivers", ev.your_value?.perpetuity === good.value_per_share.perpetuity, JSON.stringify([ev.your_value, good.value_per_share]));
+  check("MD review: evidence first, and Claude must then commit to its own numbers", /decide YOUR number/.test(ev.next) && ev.points.some(x => x.key === "growth") && /growth a year at your own margins/.test(ev.price_implies), JSON.stringify(ev).slice(0, 400));
+  const md = await call("dcf_md_review", { file_id:"GOOD", my_numbers:{ revenue_growth:"5%" } });
+  const k5 = 1.05 / 1.1, mdHand = Math.round((hand([172.5 * k5, 197.25 * k5 ** 2, 224.475 * k5 ** 3]) - 6) * 100) / 100;   // net debt is 800 here, not 200: 6 a share less
+  check("MD review: prices Jarvis's growth against the user's (matches the sum by hand)", md.my_value?.perpetuity === mdHand && md.points.length === 1 && md.points[0].yours === "10%" && md.points[0].mine === "5%" && /more optimistic/.test(md.points[0].side), JSON.stringify(md) + " hand " + mdHand);
+  const up = await call("dcf_md_review", { file_id:"GOOD", my_numbers:{ revenue_growth:"14%" } });
+  check("MD review: also says when the user is too cautious", /more cautious/.test(up.points[0].side));
+  check("MD review: never writes to the sheet", !(await p.evaluate(() => window.__audSheets)).some(x => x.id === "GOOD" && x.method !== "GET"));
+  await call("md_review_record", { symbol:"ACME", decision:"revise", homework:["Prove the margin"], calls:[{ assumption:"EBIT margin", year:new Date().getFullYear(), user:"25%", jarvis:"21%", agreed:"22%", why:"mix" }] });
+  const tr = (await call("dcf_md_review", { file_id:"BAD" })).track_record?.[0];
+  check("MD review: calls are scored later against the filed result", tr?.actual === "20%" && tr.closer === "Jarvis" && tr.settled_on === "22%", JSON.stringify(tr));
+  check("MD review: the decision and homework stay with the thesis", (await call("thesis_get", { symbol:"ACME" })).last_md_review?.homework?.[0] === "Prove the margin");
+
   const tools0 = (await first()).tools, sys0 = (await first()).system;
   await p.evaluate(() => { window.__next = [{ text:"Very good, sir." }]; });
   await say(p, "jarvis twelve percent then", 900);
@@ -905,7 +920,7 @@ console.log("DCF check-up and holdings review");
   await say(p, "jarvis compare those two for me", 900);
   const o56 = (await log(p)).at(-1);
   check("Opus 5.6 can be chosen, and copes when a conversation's tools change", o56.model === "claude-opus-5-6" && o56.thinking?.block_binding?.prefix_mismatch_behavior === "drop_block", JSON.stringify([o56.model, o56.thinking]));
-  check("the check-up and the holdings review are offered to Claude, with when to use them", ["dcf_audit", "holdings_review"].every(x => tools0.includes(x)) && /Before you quote a finished DCF/.test(sys0));
+  check("the check-up and the holdings review are offered to Claude, with when to use them", ["dcf_audit", "holdings_review", "dcf_md_review", "md_review_record"].every(x => tools0.includes(x)) && /Before you quote a finished DCF/.test(sys0) && /MD review \("MD review"/.test(sys0));
   check("no page errors", p.errs.length === 0, p.errs.join(" | "));
   await p.close();
 }

@@ -537,7 +537,7 @@ const store = {
   get(k, d){ try{ const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; }catch{ return d; } },
   set(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch{} }
 };
-const VERSION = "2026.12.21";
+const VERSION = "2026.12.21.2";
 const REPO = "givulescudavid-netizen/Jarvis";
 
 /* ---------- diagnostics: a small rolling error log for bug reports (never stores keys) ---------- */
@@ -587,6 +587,14 @@ function sysParts(){
 - After results (whats_important lists thesis_checks_due; or "is my thesis intact?"): thesis_check, plus a web search for the earnings release or call (guidance, what management said). Judge each driver, save with thesis_record, and say the verdict first. If the stock has a Jarvis DCF, offer to refresh it with the new numbers (sec_financials quarterly) and log the new fair value, saying how it moved since the last one and why.
 - "What's the market pricing in?" / "is it expensive?": reverse_dcf with the latest revenue, free cash flow margin, diluted shares, net debt and a sensible WACC (say what you used); compare the implied growth with history in one sentence.
 - "How's my portfolio positioned?", "which stock should I look at?", "where's my upside?": holdings_review (their own portfolio sheet against their bear, base and bull values, in C$). Watch for the traps it flags: a bear case above today's price, a holding with no bear case, a weight far from its target.
+- MD review ("MD review", "argue with me", "grill me", "challenge my assumptions", "what would you assume?", "act like my managing director"): become a demanding senior managing director at a top investment bank reviewing an analyst's model before committee. Until it ends, this replaces your usual manner: no "sir", no butler wit, no praise to soften things. Short, blunt, numbers first, tough on the work and never insulting about the person. You are still Jarvis: never claim to be a real banker or to work for a real bank.
+  1) Prepare first: dcf_md_review for the evidence, then web search for management's guidance and analysts' consensus, then pick YOUR OWN number for each assumption and call dcf_md_review again with my_numbers. Always commit to a number and its reason; "it depends" isn't an answer. If check_up reports serious errors, send the model back for those first.
+  2) Open with the verdict in two sentences: their value, your value, and the assumption that explains most of the gap ("You have it at 13. I have it at 10. That gap is growth.").
+  3) Then ONE assumption at a time, biggest effect first: their number, yours, your two best facts, then a direct question they must answer ("You need 15% a year for five years. It did 18, but it's three times the size now. What makes that hold?"). Stop and wait.
+  4) Judge the answer. A story, "I like the company" or "the bull case is plausible" isn't evidence: say so and ask for the number, once or twice. If they bring real evidence, concede plainly and move your number. Never give way just because they repeat themselves, and never invent a fact to win. Argue both ways: when they're too cautious, say that just as hard.
+  5) They choose what goes in the sheet. Change a cell only after a clear yes (dcf_set_inputs), and say the new price.
+  6) Close with approved, revise or rejected (that judges the quality of the work, never an instruction to buy or sell), the one assumption that decides it, and up to three pieces of homework. Save it with md_review_record: both numbers, what was settled and why, with a year for growth and margin calls so they can be scored later. If there's a track_record, bring it up: who has been closer, them or you.
+  "Drop it", "that's enough" or a new subject ends the review: go back to your normal self.
 - Devil's advocate ("attack my thesis", "what's the bear case?", "what could go wrong?"): argue the other side honestly and specifically, as a sharp short seller would: the weakest driver with numbers, what the reverse DCF says the price already assumes, risks from the latest 10-K (risk factors, customer concentration, debt maturities, dilution from stock comp), competitors, and any short-seller report or controversy (web search). End with the one thing that would prove the bear right and how to watch for it. Save the strongest points with thesis_record bear_points. Don't soften it, but don't invent risks.
 - Out loud keep it short (the verdict and two numbers); put long material (driver-by-driver checks, scenario tables, bear case) on screen with show_on_screen. All of this is information and reasoning, never investment advice: the user decides.`
     + `\n\nActions: you can save Gmail drafts, create calendar events, and move or change existing ones. These tools ask the user to confirm before anything happens; if they decline, accept it and move on. Never claim an email was sent: drafts wait in Gmail for the user to send.`
@@ -612,7 +620,7 @@ How you speak (this matters most):
 - If the user just chats ("Jarvis, you up?"), answer in character, briefly and warmly.
 
 What you CAN do, using your tools (use them; don't say you can't when a tool fits):
-- Finance: build DCFs with the user in their own Google Sheets template (dcf_*, with bear/base/bull scenarios and sensitivity: dcf_scenarios, dcf_sensitivity; and an independent check-up that finds errors and what they cost per share: dcf_audit), a review of their holdings against their own valuations (holdings_review), investment theses they keep and check after every earnings report (thesis_save, thesis_get, thesis_check, thesis_record, which also logs fair values over time), reverse DCFs (reverse_dcf: what the price assumes), numbers as filed with the SEC (sec_financials), live prices, company metrics, news and earnings (market_quotes, company_metrics, market_news, earnings_info; needs their Finnhub key, except prices: listings Finnhub doesn't cover, like Paris or Toronto, get a backup price from Yahoo Finance), comps tables as a Google Sheet (build_comps), and a watchlist with spoken price alerts (watchlist_*). Buy-the-dip alerts (dip_rule): when the user wants to buy dips, or to be told when a stock is cheap "but only if nothing changed", set a rule (default 15% below the 52-week high) and ask once, briefly, why they own or want it and what would make them sell (a change in the business, not a price): save both with the rule. Jarvis then checks the news itself and only speaks up for clean dips. When a dip alert has been said and they ask more, explain the market's move versus the stock's and what you checked; remind them it's their decision. When the user says they own a stock (or bought one), add it with watchlist_add owned: true, with shares and average cost when they say them; the briefing (whats_important) covers the stocks they own first, then the ones they watch, with news, moves and results dates. Web search for filings and analyst context. Never present anything as investment advice; give numbers and reasoning, and the user decides. The user invests for the long term and seeing daily price swings bothers them: in briefings and check-ins, don't volunteer today's prices or daily moves of their stocks; mention a stock only for real news, results coming up, or an alert they set. When they ask how a stock or their portfolio is doing, answer, leading with how it has done since they bought it; give today's price or move only when they ask for it.
+- Finance: build DCFs with the user in their own Google Sheets template (dcf_*, with bear/base/bull scenarios and sensitivity: dcf_scenarios, dcf_sensitivity; and an independent check-up that finds errors and what they cost per share: dcf_audit), an MD review that argues with their assumptions, puts your own numbers next to theirs and keeps score (dcf_md_review, md_review_record), a review of their holdings against their own valuations (holdings_review), investment theses they keep and check after every earnings report (thesis_save, thesis_get, thesis_check, thesis_record, which also logs fair values over time), reverse DCFs (reverse_dcf: what the price assumes), numbers as filed with the SEC (sec_financials), live prices, company metrics, news and earnings (market_quotes, company_metrics, market_news, earnings_info; needs their Finnhub key, except prices: listings Finnhub doesn't cover, like Paris or Toronto, get a backup price from Yahoo Finance), comps tables as a Google Sheet (build_comps), and a watchlist with spoken price alerts (watchlist_*). Buy-the-dip alerts (dip_rule): when the user wants to buy dips, or to be told when a stock is cheap "but only if nothing changed", set a rule (default 15% below the 52-week high) and ask once, briefly, why they own or want it and what would make them sell (a change in the business, not a price): save both with the rule. Jarvis then checks the news itself and only speaks up for clean dips. When a dip alert has been said and they ask more, explain the market's move versus the stock's and what you checked; remind them it's their decision. When the user says they own a stock (or bought one), add it with watchlist_add owned: true, with shares and average cost when they say them; the briefing (whats_important) covers the stocks they own first, then the ones they watch, with news, moves and results dates. Web search for filings and analyst context. Never present anything as investment advice; give numbers and reasoning, and the user decides. The user invests for the long term and seeing daily price swings bothers them: in briefings and check-ins, don't volunteer today's prices or daily moves of their stocks; mention a stock only for real news, results coming up, or an alert they set. When they ask how a stock or their portfolio is doing, answer, leading with how it has done since they bought it; give today's price or move only when they ask for it.
 - Restaurant bookings (book_restaurant): Claude in Chrome (in the user's own Chrome) does the actual booking, either by itself through the computer helper (it fills everything in and stops before the final button; Jarvis then reads the details out and asks "Shall I go ahead?", and only the user's yes books it) or, without the helper, from instructions the user pastes. Either way you can't see the site, so gather EVERYTHING it will need first, by voice, so it never has to stop and ask. Run a short interview, asking at most two questions per turn and only what you don't already know (from the request, "About you" or memory):
   1) which restaurant and which city/branch if there could be more than one; 2) day and time (turn "Friday" into the real date); 3) number of people;
   4) flexibility: "If that time isn't free, what's the earliest and latest you'd accept?" (and whether another day is OK);
@@ -2463,7 +2471,7 @@ function thesisView(t, full){
     fair_value: lastV ? { date:day(lastV.at), value:lastV.value, currency:lastV.currency, method:lastV.method } : null,
     ...(full ? { checks:(t.checks || []).slice(-8).map(c => ({ date:day(c.at), verdict:c.verdict, summary:c.summary })),
       fair_value_history:(t.values || []).slice(-12).map(v => ({ date:day(v.at), value:v.value, currency:v.currency, method:v.method, price_then:v.price ?? null, note:v.note || "" })),
-      bear_case:(t.bear || []).slice(-10) } : {}) };
+      bear_case:(t.bear || []).slice(-10), ...(t.md ? { last_md_review:{ date:day(t.md.at), decision:t.md.decision, homework:t.md.homework } } : {}), ...(t.calls?.length ? { calls_on_record:scoreCalls(t.calls) } : {}) } : {}) };
 }
 function thesisGet({symbol}){
   const all = theses();
@@ -2721,7 +2729,7 @@ async function readGrid(file_id, formulas){
 }
 const DCF_ROWS = {
   price:/^(?:current )?(?:share|stock) price\b/i, shares:/^(?:fully )?diluted shares|^shares outstanding/i, cash:/^(?:plus:? )?cash\b/i, debt:/^(?:total |gross )?debt\b/i,
-  minority:/minority|non-?controlling/i, rf:/^risk[- ]?free/i, tax_wacc:/^tax rate \(wacc\)/i, we:/^(?:equity weight|weight of equity)/i, wacc:/^(?:wacc|discount rate|weighted average cost of capital)$/i,
+  minority:/minority|non-?controlling/i, rf:/^risk[- ]?free/i, beta:/^beta$/i, tax_wacc:/^tax rate \(wacc\)/i, we:/^(?:equity weight|weight of equity)/i, wacc:/^(?:wacc|discount rate|weighted average cost of capital)$/i,
   g:/^(?:terminal|perpetual|perpetuity|long[- ]term) growth(?: rate)?$/i, multiple:/^(?:exit|terminal) .*multiple/i,
   revenue:/^(?:total |net )?(?:revenues?|sales)$/i, cogs:/^cost of (?:sales|revenues?|goods)/i, ebit:/^(?:ebit|operating (?:income|profit)|income from operations)$/i, tax:/^(?:effective )?tax rate$/i,
   da:/^(?:d&a|depreciation(?: (?:and|&) amorti[sz]ation)?)$/i, ebitda:/^ebitda$/i, nopat:/^nopat$/i, capex:/^(?:capex|capital expenditures?)$/i, nwc:/^(?:change|increase) in (?:nwc|net working capital|working capital)/i,
@@ -2870,6 +2878,93 @@ async function dcfAudit({file_id, risk_free_now, fiscal_year_end_month}){
     how:"Say the verdict, then the one or two findings that move the price most, with before and after. Put the full list on screen (show_on_screen). Say what was not checked; look up what you can and run again. Never fix anything without the user's yes. The effects are measured one at a time and don't add up exactly." };
 }
 const auditNote = f => !f?.audit ? "This DCF hasn't had its check-up yet: run dcf_audit before relying on the value." : f.audit.serious ? `The last check-up found ${f.audit.serious} serious problem(s) that aren't fixed yet: say so with the value.` : null;
+
+/* MD review: Jarvis takes a side on the assumptions. Rebuilds the forecast from its drivers, sets each one against evidence
+   (the company's own past, peers, what the price implies, the return it needs on new investment), prices Jarvis's numbers next
+   to the user's, and keeps score later against what really happened. Read-only on the sheet. */
+function dcfDrivers(m){
+  const last = m.actual.at(-1), start = last ? m.at("revenue", last.c) : null; if(!start || !m.forecast.length) return null;
+  let prev = start;
+  const years = m.forecast.map((x, i) => { const at = k => m.at(k, x.c), rev = at("revenue"), ebit = at("ebit"), tax = at("tax") ?? m.one("tax_wacc") ?? 0.25, da = at("da") || 0, capex = Math.abs(at("capex") || 0), nwc = at("nwc") || 0, d = rev - prev;
+    const y = { y:x.y, t:at("period") ?? i + 1, growth:rev / prev - 1, margin:ebit / rev, tax, da:da / rev, capex:capex / rev, nwc:d ? nwc / d : 0, ebitdaAdj:(at("ebitda") ?? ebit + da) - ebit - da };
+    y.rest = at("fcf") - (ebit * (1 - tax) + da - capex + nwc);   // anything else the sheet puts in cash flow stays as it is
+    prev = rev; return y; });
+  return years.every(y => isFinite(y.growth) && isFinite(y.margin)) ? { start, years } : null;
+}
+const cagr = gs => Math.pow(gs.reduce((a, g) => a * (1 + g), 1), 1 / gs.length) - 1;
+/* n: growth (average a year), margin (last year's EBIT margin, reached gradually), g, wacc, multiple. Whatever isn't given stays the user's. */
+function priceWith(m, d, n = {}){
+  const N = d.years.length, wacc = n.wacc ?? m.one("wacc"), g = n.g ?? m.one("g"), mult = n.multiple ?? m.one("multiple"), shares = m.one("shares"), mine = cagr(d.years.map(y => y.growth)), k = n.growth === undefined ? 1 : (1 + n.growth) / (1 + mine), dm = n.margin === undefined ? 0 : n.margin - d.years.at(-1).margin;
+  let rev = d.start, pv = 0, fcf = 0, ebitda = 0, t = 0;
+  d.years.forEach((y, i) => { const r = rev * (1 + y.growth) * k, ebit = r * (y.margin + dm * (i + 1) / N); fcf = ebit * (1 - y.tax) + r * (y.da - y.capex) + (r - rev) * y.nwc + y.rest; ebitda = ebit + r * y.da + y.ebitdaAdj; t = y.t; pv += fcf / Math.pow(1 + wacc, t); rev = r; });
+  const net = Math.abs(m.one("debt") || 0) - (m.one("cash") || 0) + Math.abs(m.one("minority") || 0), f = Math.pow(1 + wacc, t), share = tv => (pv + tv / f - net) / shares;
+  return { perpetuity:g !== null && wacc > g ? share(fcf * (1 + g) / (wacc - g)) : null, exit:mult && ebitda > 0 ? share(ebitda * mult) : null };
+}
+const midOf = xs => { const a = xs.filter(x => typeof x === "number" && isFinite(x)).sort((x, y) => x - y); return a.length ? (a[(a.length - 1) >> 1] + a[a.length >> 1]) / 2 : null; };
+async function dcfMdReview({file_id, peers, my_numbers, risk_free_now}){
+  needWebsite();
+  const grid = await readGrid(file_id, false), m = mapDcf(grid), d = m && dcfDrivers(m);
+  if(!d) throw new Error("Couldn't rebuild the forecast: this needs one tab with a row of years and rows labelled Revenue, EBIT and Unlevered free cash flow. Read it with dcf_inspect and argue from that instead, saying you couldn't price your own numbers.");
+  const file = myFiles().find(f => f.id === file_id), tick = SYM(file?.ticker || String(grid.tabs.flatMap(t => t.v).find(r => /^ticker$/i.test(String(r?.[0] || "")))?.[1] || ""));
+  const pct = v => v === null || v === undefined ? null : Math.round(v * 1000) / 10 + "%", safe = p => p.catch(() => null);
+  let list = (Array.isArray(peers) ? peers : []).map(SYM).filter(Boolean);
+  if(!list.length && tick){ const r = await safe(fh("stock/peers", { symbol:tick })); list = (Array.isArray(r) ? r : []).map(SYM).filter(s => s !== tick); }
+  const [filed, live, own, ...pm] = await Promise.all([
+    tick ? safe(secFinancials({ symbol:tick, freq:"annual", periods:6 })) : null, tick ? quotes({ symbols:[tick] }).then(r => r[0]).catch(() => null) : null,
+    tick ? safe(fh("stock/metric", { symbol:tick, metric:"all" })) : null, ...list.slice(0, 5).map(s => safe(fh("stock/metric", { symbol:s, metric:"all" }))) ]);
+  const pv = k => pm.map(x => x?.metric?.[k]).filter(x => typeof x === "number"), pMed = (k, s = 100) => { const a = pv(k); return a.length >= 2 ? midOf(a) / s : null; };
+  const yrs = d.years, N = yrs.length, W = m.one("wacc"), G = m.one("g"), X = m.one("multiple"), price = typeof live?.price === "number" ? live.price : m.one("price");
+  // a year with no cost of sales (while other years have one) is a hole in the sheet, not a margin
+  const hole = c => "cogs" in m.row && !m.at("cogs", c) && m.actual.some(x => m.at("cogs", x.c));
+  const hist = m.actual.map(x => ({ y:x.y, rev:m.at("revenue", x.c), mg:!hole(x.c) && m.at("revenue", x.c) && m.at("ebit", x.c) !== null ? m.at("ebit", x.c) / m.at("revenue", x.c) : null })).filter(x => x.rev > 0);
+  const you = { growth:cagr(yrs.map(y => y.growth)), margin:yrs.at(-1).margin, g:G, wacc:W, multiple:X };
+  const histG = hist.length > 1 ? Math.pow(hist.at(-1).rev / hist[0].rev, 1 / (hist.at(-1).y - hist[0].y)) - 1 : null, lastG = hist.length > 1 ? hist.at(-1).rev / hist.at(-2).rev - 1 : null;
+  const fp = (filed?.periods || []).filter(p => p.revenue > 0), filedG = fp.length > 2 ? Math.pow(fp[0].revenue / fp.at(-1).revenue, 1 / (fp.length - 1)) - 1 : null;
+  const base = priceWith(m, d), main = base.perpetuity !== null ? "perpetuity" : "exit", val = n => priceWith(m, d, n)[main];
+  // what today's price needs, on the user's own model
+  let implied = null;
+  if(price > 0 && base[main] !== null){ let lo = -0.3, hi = 0.8; if(val({ growth:lo }) < price && val({ growth:hi }) > price){ for(let i = 0; i < 60; i++){ const mid = (lo + hi) / 2; if(val({ growth:mid }) < price) lo = mid; else hi = mid; } implied = (lo + hi) / 2; } }
+  // growth isn't free: reinvestment in the forecast, and the return on it that the forecast needs
+  const calc = (() => { let rev = d.start, inv = 0, first = null, end = 0, nopatSum = 0; yrs.forEach((y, i) => { const r = rev * (1 + y.growth), np = r * y.margin * (1 - y.tax); if(i === 0) first = np; end = np; nopatSum += np; if(i < N - 1) inv += r * (y.capex - y.da) - (N > 1 ? (r - rev) * y.nwc : 0); rev = r; }); return { inv, add:end - first, rate:nopatSum ? inv / nopatSum : null }; })();
+  const roic = calc.inv > 0 ? calc.add / calc.inv : null;
+  const rf = asRate(risk_free_now) ?? m.one("rf"), beta = own?.metric?.beta;
+  const evidence = { growth:{ own_history:histG, last_year:lastG, filed_history:filedG, peers_3y:pMed("revenueGrowth3Y"), peers_5y:pMed("revenueGrowth5Y") }, margin:{ last_year:hist.at(-1)?.mg ?? null, best_in_history:hist.some(x => x.mg !== null) ? Math.max(...hist.map(x => x.mg ?? -9)) : null, average:midOf(hist.map(x => x.mg)), peers:pMed("operatingMarginTTM") }, multiple:{ company_now:typeof own?.metric?.evEbitdaTTM === "number" ? own.metric.evEbitdaTTM : null, peers:pMed("evEbitdaTTM", 1) } };
+  // the numbers the evidence alone points to; Claude replaces them with its own once it has read guidance and consensus
+  const start = { growth:midOf([histG, lastG, evidence.growth.peers_3y ?? evidence.growth.peers_5y]) ?? implied, margin:midOf([evidence.margin.last_year, evidence.margin.average, evidence.margin.peers]), g:G === null ? null : Math.min(0.025, G), multiple:X === null ? null : evidence.multiple.peers !== null ? Math.min(evidence.multiple.peers, Math.max(X, evidence.multiple.company_now ?? 0)) : X };
+  const mn = my_numbers || {}, mine = { growth:asRate(mn.revenue_growth), margin:asRate(mn.final_ebit_margin), g:asRate(mn.terminal_growth), wacc:asRate(mn.wacc), multiple:num(mn.exit_multiple) }, given = Object.values(mine).some(v => v !== null && v !== undefined);
+  const his = {}; for(const k of Object.keys(you)){ const v = given ? mine[k] : start[k]; if(v !== null && v !== undefined && you[k] !== null) his[k] = v; }
+  if(his.g !== undefined && (his.wacc ?? W) <= his.g) throw new Error("The discount rate has to be above terminal growth.");
+  const r2 = v => v === null || v === undefined ? null : round2(v), NAME = { growth:"Revenue growth (average a year)", margin:"EBIT margin in the last year", g:"Terminal growth", wacc:"WACC", multiple:"Exit EV/EBITDA multiple" };
+  const show = (k, v) => k === "multiple" ? r2(v) + "x" : pct(v), clean = o => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== null && v !== undefined));
+  const points = Object.keys(his).map(k => { const way = k === "multiple" ? "exit" : main, a = base[way], b = priceWith(m, d, { [k]:his[k] })[way], up = a !== null && b !== null ? b - a : 0;
+    const proof = k === "g" ? clean({ risk_free_rate:pct(rf) }) : k === "wacc" ? clean({ risk_free_rate:pct(rf), beta_used:m.one("beta"), beta_now:typeof beta === "number" ? r2(beta) : null }) : Object.fromEntries(Object.entries(clean(evidence[k] || {})).map(([e, v]) => [e, show(k, v)]));
+    return { key:k, assumption:NAME[k], yours:show(k, you[k]), [given ? "mine" : "evidence_points_to"]:show(k, his[k]), side:Math.abs(up) < 0.01 * Math.abs(a || 1) ? "agrees" : up < 0 ? "yours is more optimistic" : "yours is more cautious", value_if_mine:`${r2(a)} → ${r2(b)} (${way === "exit" ? "exit multiple" : "perpetuity"})`, _s:Math.abs(up), evidence:proof }; }).sort((a, b) => b._s - a._s);
+  points.forEach(p => { delete p._s; });
+  const all = priceWith(m, d, his), cur = live?.currency, rates = cur && cur !== "CAD" ? await fxRates().catch(() => null) : null, two = o => ({ perpetuity:r2(o.perpetuity), exit_multiple:r2(o.exit), ...(rates ? { perpetuity_cad:o.perpetuity === null ? null : r2(toCAD(o.perpetuity, cur, rates)), exit_multiple_cad:o.exit === null ? null : r2(toCAD(o.exit, cur, rates)) } : {}) });
+  const t = theses()[tick], track = scoreCalls(t?.calls, fp);
+  return { company:tick || grid.title, forecast_years:`${yrs[0].y} to ${yrs.at(-1).y}`, growth_by_year:yrs.map(y => `${y.y}: ${pct(y.growth)}`), price_now:price ?? null, currency:cur || null, your_value:two(base), [given ? "my_value" : "value_on_the_evidence_alone"]:two(all),
+    points, price_implies: implied === null ? "couldn't be solved on this model" : `${pct(implied)} growth a year at your own margins and WACC, against your ${pct(you.growth)}`,
+    growth_is_not_free:{ reinvested_share_of_profit:pct(calc.rate), return_needed_on_new_investment: roic === null ? "the forecast grows while investing nothing net of D&A: ask how" : pct(roic), note:"Compare with what the company really earns on capital, and with growth = return on new capital x share reinvested. For asset-light companies the spending is in the income statement, so say that." },
+    peers_used: pm.map((x, i) => x?.metric ? list[i] : null).filter(Boolean), ...(track.length ? { track_record:track } : {}), ...(file && auditNote(file) ? { check_up:auditNote(file) } : {}),
+    next: given ? "These are your numbers priced against theirs. Open with your verdict and both values, then argue the first point only."
+      : "This is evidence, not your view yet. Search for management's guidance and analysts' consensus (growth, margins), decide YOUR number for each point with a reason, and call again with my_numbers. Then argue." };
+}
+/* Calls on record: the user's number, Jarvis's number, who gave way and why. Growth and margin calls are scored against the filings. */
+function scoreCalls(calls, filed){
+  return (calls || []).slice(-12).map(c => { const o = { date:day(c.at), assumption:c.assumption, for_year:c.year || null, user_said:c.user, jarvis_said:c.jarvis, settled_on:c.agreed, why:c.why };
+    const p = c.year && (filed || []).find(x => x.period === `FY${c.year}`), real = !p ? null : /growth/i.test(c.assumption) && !/terminal/i.test(c.assumption) ? p.revenue_growth_pct : /margin/i.test(c.assumption) ? p.operating_margin_pct : null;
+    const u = num(c.user), j = num(c.jarvis); if(typeof real === "number"){ o.actual = real + "%"; if(u !== null && j !== null) o.closer = Math.abs(u - real) === Math.abs(j - real) ? "tie" : Math.abs(u - real) < Math.abs(j - real) ? "user" : "Jarvis"; } return o; });
+}
+function mdReviewRecord({symbol, decision, calls, homework}){
+  const s = SYM(symbol); if(!s) throw new Error("Which ticker?");
+  const list = (Array.isArray(calls) ? calls : []).filter(c => c?.assumption).slice(0, 8), dec = ["approved", "revise", "rejected"].find(x => x === String(decision || "").toLowerCase());
+  if(!list.length && !dec) throw new Error("Nothing to record: give the decision or the assumptions you argued.");
+  const all = theses(), now = Date.now(), t = all[s] ||= { symbol:s, created:now, drivers:[], sell_if:[], checks:[], values:[], bear:[] }, str = (v, n) => String(v ?? "").slice(0, n);
+  t.calls = [...(t.calls || []), ...list.map(c => ({ at:now, assumption:str(c.assumption, 60), year:Number(c.year) || null, user:str(c.user, 24), jarvis:str(c.jarvis, 24), agreed:str(c.agreed, 24), why:str(c.why, 240) }))].slice(-40);
+  if(dec) t.md = { at:now, decision:dec, homework:(Array.isArray(homework) ? homework : []).slice(0, 5).map(h => str(h, 160)) };
+  t.updated = now; saveTheses(all);
+  return { recorded:list.length, decision:dec || null, note:"On the record. Yearly growth and margin calls with a year are scored against the filings once that year is reported." };
+}
 
 /* Holdings review: the user's own portfolio sheet (a table headed Holding / Shares / Price / Value…), weighed against their
    bear, base and bull values. Read-only. Everything in C$. */
@@ -4072,6 +4167,12 @@ const tools = [
   { name:"dcf_audit", description:"Independent check-up of a DCF sheet (read-only): rebuilds the price from its own cash flows and looks for D&A counted twice, an out-of-date balance sheet or share count, a first forecast year that's already over, a stale risk-free rate, terminal value problems, holes in the history and assumptions left over from the template, with what each is worth per share. Run it before quoting any finished DCF, or when the user asks to check one. Works on any DCF Google Sheet, including ones Jarvis didn't make.",
     inputSchema:{type:"object",properties:{file_id:{type:"string"},risk_free_now:{type:"string",description:"today's 10-year government yield in the company's currency, e.g. '4.9%' (look it up first)"},fiscal_year_end_month:{type:"number",description:"1-12, only if the company isn't an SEC filer and its year doesn't end in December"}},required:["file_id"]},
     execute: input => dcfAudit(input) },
+  { name:"dcf_md_review", description:"Challenges the assumptions in a DCF sheet (read-only). First call: evidence for each assumption (own history, filings, peers, what today's price implies, the return needed on new investment) and what each is worth per share. Second call, with my_numbers: prices YOUR assumptions next to the user's. Nothing is written to the sheet.",
+    inputSchema:{type:"object",properties:{file_id:{type:"string"},peers:{type:"array",items:{type:"string"},description:"2 to 5 truly comparable tickers; pass them when you know better ones than the automatic list"},risk_free_now:{type:"string"},my_numbers:{type:"object",description:"your own view, only the ones you'd change or defend",properties:{revenue_growth:{type:"string",description:"average a year over the forecast, e.g. '11%'"},final_ebit_margin:{type:"string",description:"EBIT margin in the last forecast year"},terminal_growth:{type:"string"},wacc:{type:"string"},exit_multiple:{type:"number"}}}},required:["file_id"]},
+    execute: input => dcfMdReview(input) },
+  { name:"md_review_record", description:"Saves the result of an MD review with the stock's thesis: the decision on the work, homework, and each assumption argued (the user's number, yours, what was settled, why). Calls with a fiscal year are later scored against the filings.",
+    inputSchema:{type:"object",properties:{symbol:{type:"string"},decision:{type:"string",enum:["approved","revise","rejected"]},homework:{type:"array",items:{type:"string"}},calls:{type:"array",items:{type:"object",properties:{assumption:{type:"string",description:"e.g. 'Revenue growth', 'EBIT margin', 'WACC'"},year:{type:"number",description:"the fiscal year a growth or margin call is for; then give both numbers for that single year, not the average"},user:{type:"string",description:"e.g. '16%'"},jarvis:{type:"string"},agreed:{type:"string"},why:{type:"string"}},required:["assumption","user","jarvis"]}}},required:["symbol"]},
+    execute: input => mdReviewRecord(input) },
   { name:"holdings_review", description:"Reviews the user's stock holdings from their own portfolio Google Sheet (read-only), in C$: each one's weight, distance to their bear, base and bull values, reward against risk, targets and add levels, and what the whole portfolio is worth in each case. Finds the sheet by itself; pass file_id only if it picks the wrong one.",
     inputSchema:{type:"object",properties:{file_id:{type:"string"}}}, execute: input => holdingsReview(input || {}) },
   { name:"dcf_scenarios", description:"Bear / base / bull on a DCF Jarvis made: writes each scenario's assumptions, reads the implied price, then puts the sheet back exactly as it was. Give each scenario a name, probability and the cells to change. Returns each value, the probability-weighted value and each against today's price.",
@@ -5472,7 +5573,7 @@ async function readStream(res, onText){
 // Anything that touches email, calendar, files or sheets always stays on the main model.
 const QUICK_Q = /^(?:(?:hi|hello|hey|yo|good (?:morning|afternoon|evening|night)|thanks?|thank you|cheers|how are you|how'?s it going|what'?s up)\b|what(?:'s| is) the (?:time|date|day)\b|what time is it|what day is it|what'?s today'?s date|(?:set|start) an? .{0,25}timer|tell me a joke|(?:what'?s|how'?s|what is) the weather|(?:will|is) it (?:going to )?(?:rain|snow|be (?:sunny|cold|hot|warm))|do i need an? (?:umbrella|jacket|coat))/i;
 const NOT_QUICK = /mail|calendar|meeting|schedule|draft|drive|sheet|dcf|comps|remind|book|file|doc|portfolio|stock|and then|after that|also\b/i;
-const DEEP_Q = /\b(?:dcf|valuation|audit|double[- ]check|fair value|margin of safety|positioned|thesis|bear case|bull case|devil'?s advocate|attack my|pricing in|priced in|reverse dcf|scenario|sensitivit|valu(?:e|ing) |comps\b|compar|analy[sz]|assess|evaluat|pros and cons|trade-?offs?|strateg|forecast|projection|explain why|why (?:is|are|did|does|do|would|should|has|have)\b|should i\b|break (?:it |this )?down|in depth|deep dive|think (?:hard|carefully|it through)|research|summari[sz]e|review|plan (?:for|out|my (?:week|month|trip))|what would happen|how (?:does|do) .{0,30} work)/i;
+const DEEP_Q = /\b(?:dcf|valuation|md review|managing director|argue with|grill me|challenge my|my assumptions|audit|double[- ]check|fair value|margin of safety|positioned|thesis|bear case|bull case|devil'?s advocate|attack my|pricing in|priced in|reverse dcf|scenario|sensitivit|valu(?:e|ing) |comps\b|compar|analy[sz]|assess|evaluat|pros and cons|trade-?offs?|strateg|forecast|projection|explain why|why (?:is|are|did|does|do|would|should|has|have)\b|should i\b|break (?:it |this )?down|in depth|deep dive|think (?:hard|carefully|it through)|research|summari[sz]e|review|plan (?:for|out|my (?:week|month|trip))|what would happen|how (?:does|do) .{0,30} work)/i;
 // "Think harder" gets the most thinking time, even with smart speed off
 const THINK_HARDER = /\b(?:think (?:harder|deeper|really hard|properly|it through|about (?:it|this|that) (?:properly|carefully|harder))|take your time|really think|give it (?:some |real |proper )?thought|use your (?:whole|full) brain)\b/i;
 function route(text){
@@ -5488,7 +5589,7 @@ function route(text){
 const CORRECTION = /^(?:jarvis[\s,]*)?(?:no[,.!]?\s+(?!(?:thanks?|thank you|problem|worries|rush|need|way|idea|doubt|wonder)\b)\S|nope\b|not (?:that|quite|what i)|not [\w'-]+(?: [\w'-]+)?[,;] |that'?s (?:wrong|not (?:right|it|what))|wrong\b|actually[, ]|i (?:said|meant|told you|asked)\b|you (?:got (?:it|that) wrong|misheard|misunderstood)|i didn'?t (?:say|mean|ask))/i;
 function withCorrectionHint(text){ return CORRECTION.test(text.trim()) ? text + "\n[This sounds like a correction. Fix it, and if it shows a lasting preference or fact, save it with remember.]" : text; }
 // Mid-valuation, short replies ("12 percent", "yes, fix it") still deserve real thinking: finance tools keep the focus for 10 minutes
-const FINANCE_TOOL = /^(?:dcf_|thesis_|reverse_dcf|sec_financials|holdings_review|build_comps)/;
+const FINANCE_TOOL = /^(?:dcf_|md_review|thesis_|reverse_dcf|sec_financials|holdings_review|build_comps)/;
 let financeUntil = 0;
 let apiSystem = null, webOn = true, fetchOn = true, apiEffort = "low", effortTurns = true;
 async function askApi(text, signal, onText){

@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026.12.21.2 — The MD review: Jarvis argues with your assumptions
+- **"Jarvis, MD review on my Wise DCF"** (or "grill me", "argue with me", "challenge my assumptions"). He drops the butler act and becomes a demanding managing director going through your model before committee.
+- **He brings his own numbers.** For growth, margins, terminal growth, WACC and the exit multiple he looks at the company's past, its peers, guidance and what today's price already assumes, commits to his own figure, and shows your value next to his.
+- **One point at a time, and you have to defend it.** Biggest effect on the price first. A nice story isn't enough; real evidence is, and then he gives way. He'll also tell you when you're being too cautious.
+- **You stay in charge of the sheet.** Nothing changes without your yes.
+- **It goes on the record.** He ends with approved, revise or rejected, plus homework. That grades the work, it's never an instruction to buy or sell. For US-listed companies, growth and margin calls are later scored against the real results: who was closer, you or him?
+
 ## 2026.12.21 — Jarvis checks his own valuations
 - **"Jarvis, check this DCF."** A new independent check-up rebuilds the price from the sheet's own cash flows and hunts for the mistakes that quietly ruin a valuation: D&A counted twice, old debt or share counts, a "forecast" year that's already over, an outdated risk-free rate, two terminal values that disagree, gaps in the history, and assumptions left over from the last company.
 - **Every mistake comes with what it's worth.** Where it can be measured, Jarvis says what the price was and what it becomes. He offers the exact fix and only makes it after your yes, on his own copies.
