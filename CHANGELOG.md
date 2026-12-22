@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026.12.21 — Jarvis checks his own valuations
+- **"Jarvis, check this DCF."** A new independent check-up rebuilds the price from the sheet's own cash flows and hunts for the mistakes that quietly ruin a valuation: D&A counted twice, old debt or share counts, a "forecast" year that's already over, an outdated risk-free rate, two terminal values that disagree, gaps in the history, and assumptions left over from the last company.
+- **Every mistake comes with what it's worth.** Where it can be measured, Jarvis says what the price was and what it becomes. He offers the exact fix and only makes it after your yes, on his own copies.
+- **He does it without being asked.** Before giving a finished DCF's value he runs the check-up first, says what he couldn't check, and warns you if you log a fair value that still has serious problems.
+- **"How's my portfolio positioned?"** Jarvis reads your own portfolio sheet and, in C$, sets each holding against your bear, base and bull values: upside, downside, reward against risk, weight against target, and how close it is to your add level. He points out traps, like a bear case that's above today's price or a stock with no bear case at all.
+- **More focus while you're working on a valuation.** Short answers like "12 percent" used to get his quickest thinking. Now he stays in deep mode for 10 minutes after any valuation work, and he can take 30 steps on one request instead of 10. This costs a little more per answer.
+- **New brain to try:** Claude Opus 5.6 is in ⚙ → Brain, at the same price as 5.5. Your current brain stays as it is until you switch.
+- As always: information and reasoning, never investment advice. You decide.
+
 ## 2026.12.08 — Go deep on your stocks: theses, reverse DCF, scenarios and a devil's advocate
 - **Your thesis, kept and checked.** Tell Jarvis why you own a stock ("I own Microsoft because…"). It writes a short thesis with you: why, the 3 to 5 things that must stay true, and what would make you sell. It's saved in your Jarvis Brain sheet (new "Theses" tab), so your phone has it too.
 - **After every earnings report** your briefing says when a stock you have a thesis on just reported. Say "is my thesis still intact?" and Jarvis checks each point against the results, news and the call, then tells you "thesis intact", "one to watch" or "point 2 is breaking".

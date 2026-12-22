@@ -74,7 +74,7 @@ function fakes({ mcp = false, script = [], slowVoice = false, eleven = false, ev
       u = String(u); const J = (x, st = 200) => new Response(JSON.stringify(x), { status: st });
       if(window.__extraFetch){ const r = await window.__extraFetch(u, o, J); if(r) return r; }
       if(u.includes("api.anthropic.com")){
-        const body = JSON.parse(o.body); body.tools ||= []; window.__log.push({ tools: body.tools.map(t => t.name), server: body.tools.filter(t => t.type), last: body.messages.at(-1), msgs: body.messages, system: Array.isArray(body.system) ? body.system.map(b => b.text).join("") : body.system, sysBlocks: body.system, cache: body.cache_control, toolCache: body.tools.filter(t => t.cache_control).map(t => t.name), stream: body.stream, model: body.model, beta: o.headers["anthropic-beta"] || "" });
+        const body = JSON.parse(o.body); body.tools ||= []; window.__log.push({ thinking: body.thinking, tools: body.tools.map(t => t.name), server: body.tools.filter(t => t.type), last: body.messages.at(-1), msgs: body.messages, system: Array.isArray(body.system) ? body.system.map(b => b.text).join("") : body.system, sysBlocks: body.system, cache: body.cache_control, toolCache: body.tools.filter(t => t.cache_control).map(t => t.name), stream: body.stream, model: body.model, beta: o.headers["anthropic-beta"] || "" });
         const st = (window.__next && window.__next.length ? window.__next.shift() : script[call++]) || { text: "Done." };
         if(st.delay) await new Promise(r => setTimeout(r, st.delay));
         if(st.err) return J({ error:{ message: st.err } }, st.status || 400);
@@ -816,6 +816,96 @@ console.log("Investing deeper: theses, reverse DCF, SEC filings, scenarios, sens
   check("thesis: drivers, checks, bear case and fair value history read back", g.drivers[0].status === "watch" && g.checks[0].verdict === "watch" && g.fair_value_history.length === 2 && g.bear_case.length === 1 && /400 → 440 USD/.test(g.fair_value_change), JSON.stringify(g));
   const wi = await run(14);
   check("briefing: no thesis flag once it's been checked", wi && !wi.thesis_checks_due, JSON.stringify(wi).slice(0, 200));
+  check("no page errors", p.errs.length === 0, p.errs.join(" | "));
+  await p.close();
+}
+
+console.log("DCF check-up and holdings review");
+{
+  // An invented company whose DCF has the classic mistakes: D&A never taken off but added back, old debt, a year that's over
+  const p = await open({ googleBefore:true, ls:{ "jarvis.fhKey":"fh-test",
+    "jarvis.dcfTemplate":{ file_id:"TPL", title:"T", inputs:[{ name:"WACC", cell:"M!B5" }], outputs:[{ name:"Implied share price", cell:"M!B24" }] },
+    "jarvis.myFiles":[{ id:"BAD", name:"DCF: Acme", kind:"dcf", company:"Acme", ticker:"ACME", created:1 }] }, script:[],
+    extraFetch: String(async (u, o, J) => {
+      const Y = new Date().getFullYear() - 1;
+      const sheet = (id) => {
+        const good = id === "GOOD", y0 = good ? Y + 2 : Y, da = 100, rev = [1000, 1100, 1210, 1331], ebit = rev.map(r => r * 0.3 - (good ? da : 0));
+        const fcf = ebit.map(e => e * 0.75 + da - 100), w = 0.1, g = 0.025, sh = 100, debt = good ? 900 : 300;
+        const pv = fcf.slice(1).reduce((a, x, i) => a + x / 1.1 ** (i + 1), 0), tv = fcf[3] * (1 + g) / (w - g) / 1.1 ** 3, px = (pv + tv + 100 - debt) / sh;
+        const v = [["Ticker", "ACME"], ["Share price", 20], ["Diluted shares (millions)", sh], ["Cash", 100], ["WACC", w], ["Terminal growth", g], ["Total debt", debt], ["Risk-free rate", 0.045], [],
+          ["Fiscal year", `${y0 - 1}A`, `${y0}E`, `${y0 + 1}E`, `${y0 + 2}E`], ["Revenue", ...rev], ["EBIT", ...ebit], ["Tax rate", .25, .25, .25, .25], ["D&A", da, da, da, da], ["Capex", -100, -100, -100, -100],
+          ["Gross margin", .5, .5, .5, .5], ["Unlevered free cash flow", ...fcf], ["Period", "", 1, 2, 3], ["Implied share price", px]];
+        const f = v.map(r => [...r]); "BCDE".split("").forEach((c, i) => { f[11][i + 1] = good ? `=${c}11*0.3-${c}14` : `=${c}11*0.3`; });
+        return { v, f, px };
+      };
+      if(u.includes("finnhub.io")){
+        const c = (k, v) => ({ concept:"us-gaap_" + k, value:v * 1e6 });
+        if(u.includes("financials-reported")) return J({ cik:"1", data: u.includes("quarterly")
+          ? [{ year:Y + 1, quarter:3, form:"10-Q", endDate:`${Y + 1}-09-30`, report:{ ic:[], cf:[], bs:[c("CashAndCashEquivalentsAtCarryingValue", 100), c("LongTermDebtNoncurrent", 900)] } }]
+          : [Y - 1, Y + 1].map(y => ({ year:y, form:"10-K", endDate:`${y}-12-31`, report:{ ic:[c("Revenues", 1000), c("OperatingIncomeLoss", 200)], cf:[], bs:[] } })) });
+        if(u.includes("/quote")) return J({ c:20, d:0, dp:0, pc:20 });
+        return J({});
+      }
+      if(u.includes("frankfurter")) return J({ rates:{ CAD:1.4 } });
+      if(u.includes("/drive/v3/files?") && /Portfolio/.test(decodeURIComponent(u))) return J({ files:[{ id:"HOLD", name:"Portfolio" }] });
+      const m = u.match(/spreadsheets\/(\w+)([?\/])/);
+      if(m){
+        (window.__audSheets ||= []).push({ id:m[1], method:o?.method || "GET" });
+        if(m[1] === "HOLD"){
+          if(m[2] === "?") return J({ properties:{ title:"Portfolio" }, sheets:[{ properties:{ title:"P" } }] });
+          return J({ valueRanges:[{ values:[["", "Holding", "Ticker", "Shares", "Price", "Value (CAD)", "Bear", "Base", "Bull", "Target", "Add below"],
+            ["", "Acme", "NYSE:ACME", 10, 100, 1000, 110, 150, 200, 0.6, 98], ["", "Beta", "TSE:BET", 5, 50, 1000, 40, 45, 80, 0.5, ""], ["", "Gone", "NYSE:GON", 0, 9, 0, 1, 2, 3, 0, ""], ["", "Solo", "NYSE:SOL", 1, 10, 2000, "", 12, "", "", ""],
+            ["", "Total stocks", "", "", "", 4000], ["", "Gold (oz)", "GLD", 1, 6000, 6000], ["", "Total portfolio", "", "", "", 10000], [], ["", "WATCHLIST"], ["", "Later", "X", 9, 9, 9999]] }] });
+        }
+        if(m[2] === "?") return J({ properties:{ title:"DCF " + m[1] }, sheets:[{ properties:{ title:"M" } }] });
+        if(o?.method === "POST") return J({});
+        const s = sheet(m[1]);
+        if(u.includes("=FORMATTED_VALUE")) return J({ valueRanges:[{ values:[["$" + s.px.toFixed(2)]] }] });
+        return J({ valueRanges:[{ values: u.includes("=FORMULA") ? s.f : s.v }] });
+      }
+      return null;
+    }) }, undefined, HTTP_PAGE);
+  let n = 0;
+  const call = async (tool, input) => {
+    const tag = "check " + (++n);
+    await p.evaluate(([tool, input]) => { window.__next = [{ tool, input }, { text:"Done, sir." }]; }, [tool, input]);
+    await say(p, "jarvis " + tag, 400);
+    for(let k = 0; k < 40; k++){ const l = await log(p), c = l.at(-1)?.last?.content; if(Array.isArray(c) && c.some(x => x.type === "tool_result") && JSON.stringify(l.at(-1).msgs).includes(tag)) break; await p.waitForTimeout(150); }
+    const c = (await log(p)).at(-1).last.content.find(x => x.type === "tool_result"), t = typeof c.content === "string" ? c.content : (c.content || []).map(x => x.text).join("");
+    try{ return JSON.parse(t); }catch{ return t; }
+  };
+  await p.click("#bootBtn"); await settle(p, 1000);
+  const first = async () => (await log(p))[0];
+  const bad = await call("dcf_audit", { file_id:"BAD", risk_free_now:"5%" }), has = re => (bad.findings || []).find(f => re.test(f.what));
+  check("check-up: rebuilds the price and gets the sheet's own number", (bad.passed || []).some(x => /rebuilt independently/.test(x)), JSON.stringify(bad).slice(0, 400));
+  const da = has(/D&A is counted twice/);
+  check("check-up: catches D&A counted twice, using the filed operating income", da?.level === "serious" && /filed operating income/.test(da.what));
+  // by hand: free cash flows 247.5, 272.25, 299.475, less 75 a year; 10% WACC, 2.5% growth, net debt 200, 100 shares
+  const hand = cf => (cf.reduce((a, x, i) => a + x / 1.1 ** (i + 1), 0) + cf[2] * 1.025 / 0.075 / 1.1 ** 3 - 200) / 100, before = hand([247.5, 272.25, 299.475]), after = hand([172.5, 197.25, 224.475]);
+  check("check-up: says what the mistake is worth a share (matches the sum by hand)", da?.price_per_share.perpetuity === `${Math.round(before * 100) / 100} → ${Math.round(after * 100) / 100}`, JSON.stringify(da?.price_per_share) + ` hand ${before} ${after}`);
+  check("check-up: gives the exact corrected formulas, and changes nothing itself", da?.fix.cells[1].cell === "'M'!C12" && da.fix.cells[1].value === "=C11*0.3-C14" && !(await p.evaluate(() => window.__audSheets)).some(x => x.method !== "GET"), JSON.stringify(da?.fix));
+  check("check-up: catches old debt, a forecast year that's over and a stale risk-free rate", has(/balance sheet is out of date/)?.level === "serious" && has(/already over/)?.level === "serious" && !!has(/risk-free rate is 4.5%/i));
+  check("check-up: spots rows left over from the template", /Gross margin/.test(has(/identical to the template/)?.what || ""), JSON.stringify(bad.findings?.map(f => f.what)));
+  const rec = (await call("thesis_save", { symbol:"ACME", why:"x", drivers:["y"], sell_if:["z"] }), await call("thesis_record", { symbol:"ACME", fair_value:{ value:30, currency:"USD" } }));
+  check("logging a fair value warns when the check-up found serious problems", /serious problem/.test(rec.check_up || ""), JSON.stringify(rec).slice(0, 300));
+  await call("dcf_set_inputs", { file_id:"BAD", values:[{ cell:"M!B5", value:"9%" }] });
+  check("changing the DCF means it needs a new check-up", (await p.evaluate(() => JSON.parse(localStorage.getItem("jarvis.myFiles")).find(f => f.id === "BAD").audit)) === undefined);
+  const good = await call("dcf_audit", { file_id:"GOOD", risk_free_now:"4.5%" });
+  check("check-up: no false alarm when D&A is taken off and the debt is current", !good.findings.some(f => f.level === "serious") && !good.findings.some(f => /D&A (?:is|might)/.test(f.what)), JSON.stringify(good.findings));
+
+  const h = await call("holdings_review", {}), one = x => h.holdings?.find(y => y.holding === x);
+  check("holdings: finds the sheet, counts only what's owned, and keeps gold apart", h.holdings?.length === 3 && h.stocks_cad === 4000 && h.everything_cad === 10000 && h.other_assets[0].share_of_everything === "60%", JSON.stringify(h).slice(0, 500));
+  check("holdings: flags a bear case above the price, a near add level and an off-target weight", /below its own bear case/.test(one("Acme").flags) && /within 5% of the add level/.test(one("Acme").flags) && /1,400 short/.test(one("Acme").flags), JSON.stringify(one("Acme")));
+  check("holdings: flags a price above base and a missing bear case", /11.1% above the base/.test(one("Beta").flags) && /no bear or bull/.test(one("Solo").flags) && h.if_all_reach.bear.left_out[0] === "Solo" && h.if_all_reach.bear.then_cad === 1900, JSON.stringify(h.if_all_reach));
+  const tools0 = (await first()).tools, sys0 = (await first()).system;
+  await p.evaluate(() => { window.__next = [{ text:"Very good, sir." }]; });
+  await say(p, "jarvis twelve percent then", 900);
+  check("mid-valuation, short replies still get more thinking", (await log(p)).at(-1).msgs.some(m => m.output_config?.effort === "medium") || /"effort":"medium"/.test(JSON.stringify((await log(p)).at(-1))), JSON.stringify((await log(p)).at(-1)).slice(0, 200));
+  await p.evaluate(() => { const s = document.getElementById("modelSel"); s.value = "claude-opus-5-6"; s.dispatchEvent(new Event("change")); window.__next = [{ text:"Here, sir." }]; });
+  await say(p, "jarvis compare those two for me", 900);
+  const o56 = (await log(p)).at(-1);
+  check("Opus 5.6 can be chosen, and copes when a conversation's tools change", o56.model === "claude-opus-5-6" && o56.thinking?.block_binding?.prefix_mismatch_behavior === "drop_block", JSON.stringify([o56.model, o56.thinking]));
+  check("the check-up and the holdings review are offered to Claude, with when to use them", ["dcf_audit", "holdings_review"].every(x => tools0.includes(x)) && /Before you quote a finished DCF/.test(sys0));
   check("no page errors", p.errs.length === 0, p.errs.join(" | "));
   await p.close();
 }

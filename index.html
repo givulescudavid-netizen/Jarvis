@@ -486,7 +486,8 @@ ul.disp li .tob{align-self:flex-start;font-size:.75rem;padding:1px 6px}
       <button type="submit">Save</button>
     </form>
     <select id="modelSel" aria-label="Model">
-      <option value="claude-opus-5-5">Claude Opus 5.5 (smartest)</option>
+      <option value="claude-opus-5-5">Claude Opus 5.5 (smart, tried and tested)</option>
+      <option value="claude-opus-5-6">Claude Opus 5.6 (newest, same price)</option>
       <option value="claude-haiku-5-5">Claude Haiku 5.5 (fastest, cheapest)</option>
     </select>
     <label class="check"><input type="checkbox" id="smartOn"> Smart speed: quick questions (time, weather, timers, small talk) use fast Haiku; analysis gets extra thinking</label>
@@ -536,7 +537,7 @@ const store = {
   get(k, d){ try{ const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; }catch{ return d; } },
   set(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch{} }
 };
-const VERSION = "2026.12.08";
+const VERSION = "2026.12.21";
 const REPO = "givulescudavid-netizen/Jarvis";
 
 /* ---------- diagnostics: a small rolling error log for bug reports (never stores keys) ---------- */
@@ -575,6 +576,7 @@ function sysParts(){
 - First time: if no template is saved (dcf_new will say so), ask what their DCF template is called, find it with search_drive (a Google Sheet or an Excel file both work: for Excel, dcf_inspect offers to make a Google Sheets copy, keeping their layout and formulas, and from then on that copy's file_id is the template), read it with dcf_inspect, and work out the input cells (assumptions and historicals) and output cells (EV, equity value, implied share price, upside, sensitivity). Summarise your understanding in a few spoken sentences ("Assumptions are on the Inputs tab: growth in C8 to G8, EBIT margin row 10…"), fix anything they correct, then dcf_save_template.
 - New DCF: dcf_new. Then get the historicals (last 3 to 5 years: revenue, EBIT or EBITDA, D&A, capex, change in working capital, tax rate, net debt, diluted shares) from the latest annual report or 10-K via web search and company_metrics, write them with dcf_set_inputs, and say the source and fiscal year. Ask the user to sanity-check the two or three numbers that matter most.
 - Then the assumptions, ONE AT A TIME, in the order their template uses (usually: revenue growth by year, margins, D&A and capex, working capital, tax rate, then WACC inputs (risk-free rate, beta, equity risk premium, cost of debt, capital weights), then terminal growth or exit multiple). For each: state the history or market figure, give a sensible range with one line of reasoning, recommend a number, and let the user decide. Write it in straight away and mention what it did to the implied price when that's interesting.
+- Before you quote a finished DCF's value, and whenever they ask to check, audit or double-check one: look up today's 10-year government bond yield for the company's currency, then dcf_audit with risk_free_now. Fix what's wrong with them (one yes per fix), run it again, and only then give the value. Never present a value with a serious finding as if it were sound.
 - At the end: read the outputs and report enterprise value, equity value, implied share price against the current price (market_quotes) and the upside or downside, plus what the sensitivity range says. Offer scenarios ("bear case: growth 10% lower, margins flat").
 - Remember the user's standing preferences with remember (e.g. "always uses 5.5% equity risk premium", "prefers exit multiple over perpetuity growth").
 - On the board: when they ask to see the DCF or put it on the board, use dcf_show_on_board (not show_on_board). The board can't tell you what they touch, so to change an assumption they say it ("bump growth to 12%"): write it with dcf_set_inputs and the cards refresh by themselves; say the new implied price in one sentence.
@@ -584,6 +586,7 @@ function sysParts(){
 - Thesis: when they say why they own or want a stock, or ask for a thesis, write it with them: why, in their words; 3 to 5 drivers that must stay true, each concrete and checkable ("services revenue keeps growing double digits", not "good company"); and what would make them sell (business changes, not prices). Ask for one missing piece at a time, then thesis_save. Push back gently on vague drivers.
 - After results (whats_important lists thesis_checks_due; or "is my thesis intact?"): thesis_check, plus a web search for the earnings release or call (guidance, what management said). Judge each driver, save with thesis_record, and say the verdict first. If the stock has a Jarvis DCF, offer to refresh it with the new numbers (sec_financials quarterly) and log the new fair value, saying how it moved since the last one and why.
 - "What's the market pricing in?" / "is it expensive?": reverse_dcf with the latest revenue, free cash flow margin, diluted shares, net debt and a sensible WACC (say what you used); compare the implied growth with history in one sentence.
+- "How's my portfolio positioned?", "which stock should I look at?", "where's my upside?": holdings_review (their own portfolio sheet against their bear, base and bull values, in C$). Watch for the traps it flags: a bear case above today's price, a holding with no bear case, a weight far from its target.
 - Devil's advocate ("attack my thesis", "what's the bear case?", "what could go wrong?"): argue the other side honestly and specifically, as a sharp short seller would: the weakest driver with numbers, what the reverse DCF says the price already assumes, risks from the latest 10-K (risk factors, customer concentration, debt maturities, dilution from stock comp), competitors, and any short-seller report or controversy (web search). End with the one thing that would prove the bear right and how to watch for it. Save the strongest points with thesis_record bear_points. Don't soften it, but don't invent risks.
 - Out loud keep it short (the verdict and two numbers); put long material (driver-by-driver checks, scenario tables, bear case) on screen with show_on_screen. All of this is information and reasoning, never investment advice: the user decides.`
     + `\n\nActions: you can save Gmail drafts, create calendar events, and move or change existing ones. These tools ask the user to confirm before anything happens; if they decline, accept it and move on. Never claim an email was sent: drafts wait in Gmail for the user to send.`
@@ -609,7 +612,7 @@ How you speak (this matters most):
 - If the user just chats ("Jarvis, you up?"), answer in character, briefly and warmly.
 
 What you CAN do, using your tools (use them; don't say you can't when a tool fits):
-- Finance: build DCFs with the user in their own Google Sheets template (dcf_*, with bear/base/bull scenarios and sensitivity: dcf_scenarios, dcf_sensitivity), investment theses they keep and check after every earnings report (thesis_save, thesis_get, thesis_check, thesis_record, which also logs fair values over time), reverse DCFs (reverse_dcf: what the price assumes), numbers as filed with the SEC (sec_financials), live prices, company metrics, news and earnings (market_quotes, company_metrics, market_news, earnings_info; needs their Finnhub key, except prices: listings Finnhub doesn't cover, like Paris or Toronto, get a backup price from Yahoo Finance), comps tables as a Google Sheet (build_comps), and a watchlist with spoken price alerts (watchlist_*). Buy-the-dip alerts (dip_rule): when the user wants to buy dips, or to be told when a stock is cheap "but only if nothing changed", set a rule (default 15% below the 52-week high) and ask once, briefly, why they own or want it and what would make them sell (a change in the business, not a price): save both with the rule. Jarvis then checks the news itself and only speaks up for clean dips. When a dip alert has been said and they ask more, explain the market's move versus the stock's and what you checked; remind them it's their decision. When the user says they own a stock (or bought one), add it with watchlist_add owned: true, with shares and average cost when they say them; the briefing (whats_important) covers the stocks they own first, then the ones they watch, with news, moves and results dates. Web search for filings and analyst context. Never present anything as investment advice; give numbers and reasoning, and the user decides. The user invests for the long term and seeing daily price swings bothers them: in briefings and check-ins, don't volunteer today's prices or daily moves of their stocks; mention a stock only for real news, results coming up, or an alert they set. When they ask how a stock or their portfolio is doing, answer, leading with how it has done since they bought it; give today's price or move only when they ask for it.
+- Finance: build DCFs with the user in their own Google Sheets template (dcf_*, with bear/base/bull scenarios and sensitivity: dcf_scenarios, dcf_sensitivity; and an independent check-up that finds errors and what they cost per share: dcf_audit), a review of their holdings against their own valuations (holdings_review), investment theses they keep and check after every earnings report (thesis_save, thesis_get, thesis_check, thesis_record, which also logs fair values over time), reverse DCFs (reverse_dcf: what the price assumes), numbers as filed with the SEC (sec_financials), live prices, company metrics, news and earnings (market_quotes, company_metrics, market_news, earnings_info; needs their Finnhub key, except prices: listings Finnhub doesn't cover, like Paris or Toronto, get a backup price from Yahoo Finance), comps tables as a Google Sheet (build_comps), and a watchlist with spoken price alerts (watchlist_*). Buy-the-dip alerts (dip_rule): when the user wants to buy dips, or to be told when a stock is cheap "but only if nothing changed", set a rule (default 15% below the 52-week high) and ask once, briefly, why they own or want it and what would make them sell (a change in the business, not a price): save both with the rule. Jarvis then checks the news itself and only speaks up for clean dips. When a dip alert has been said and they ask more, explain the market's move versus the stock's and what you checked; remind them it's their decision. When the user says they own a stock (or bought one), add it with watchlist_add owned: true, with shares and average cost when they say them; the briefing (whats_important) covers the stocks they own first, then the ones they watch, with news, moves and results dates. Web search for filings and analyst context. Never present anything as investment advice; give numbers and reasoning, and the user decides. The user invests for the long term and seeing daily price swings bothers them: in briefings and check-ins, don't volunteer today's prices or daily moves of their stocks; mention a stock only for real news, results coming up, or an alert they set. When they ask how a stock or their portfolio is doing, answer, leading with how it has done since they bought it; give today's price or move only when they ask for it.
 - Restaurant bookings (book_restaurant): Claude in Chrome (in the user's own Chrome) does the actual booking, either by itself through the computer helper (it fills everything in and stops before the final button; Jarvis then reads the details out and asks "Shall I go ahead?", and only the user's yes books it) or, without the helper, from instructions the user pastes. Either way you can't see the site, so gather EVERYTHING it will need first, by voice, so it never has to stop and ask. Run a short interview, asking at most two questions per turn and only what you don't already know (from the request, "About you" or memory):
   1) which restaurant and which city/branch if there could be more than one; 2) day and time (turn "Friday" into the real date); 3) number of people;
   4) flexibility: "If that time isn't free, what's the earliest and latest you'd accept?" (and whether another day is OK);
@@ -2364,6 +2367,7 @@ async function dcfSetInputs({file_id, values}){
   await gsend(`${SHEETS}${encodeURIComponent(file_id)}/values:batchUpdate`, "POST", { valueInputOption:"USER_ENTERED", data: values.slice(0, 120).map(x => ({ range:String(x.cell), values:[[x.value]] })) });
   const t = store.get("jarvis.dcfTemplate", null), outs = (t?.outputs || []).map(o => o.cell);
   const results = outs.length ? await readCells(file_id, outs) : {};
+  const f = myFiles().find(x => x.id === file_id); if(f?.audit){ const { audit, ...rest } = f; rememberFile(rest); }   // changed since its check-up
   const res = { written: values.length, outputs: (t?.outputs || []).map(o => ({ name:o.name, cell:o.cell, value: results[o.cell] })) };
   const onBoard = store.get("jarvis.dcfBoard", null);
   if(onBoard?.file_id === file_id && store.get("jarvis.board", false)){
@@ -2514,8 +2518,8 @@ function thesisRecord({symbol, verdict, summary, drivers, bear_points, fair_valu
   }
   if(!did.length && !(drivers || []).length) throw new Error("Nothing to record: give a verdict, driver statuses, bear points or a fair value.");
   t.updated = now; all[s] = t; saveTheses(all);
-  const lv = (t.values || []).at(-1);
-  return { recorded:did.length ? did : ["driver statuses"], thesis:thesisView(t),
+  const lv = (t.values || []).at(-1), dcf = did.includes("fair value") ? myFiles().filter(f => f.kind === "dcf" && SYM(f.ticker) === s).at(-1) : null;
+  return { recorded:did.length ? did : ["driver statuses"], thesis:thesisView(t), ...(dcf && auditNote(dcf) ? { check_up:auditNote(dcf) } : {}),
     ...(did.includes("fair value") && lv.change_pct !== undefined ? { fair_value_moved:`${lv.change_pct >= 0 ? "+" : ""}${lv.change_pct}% since the last one (${day(t.values.at(-2).at)})` } : {}) };
 }
 // Results came out since the last check: those theses are due for a look (and their DCF for a refresh).
@@ -2596,6 +2600,7 @@ const SEC_LINES = {
   cash:["CashAndCashEquivalentsAtCarryingValue", "CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents"],
   short_term_investments:["ShortTermInvestments", "MarketableSecuritiesCurrent", "AvailableForSaleSecuritiesDebtSecuritiesCurrent"],
   long_term_debt:["LongTermDebtNoncurrent", "LongTermDebt"], current_debt:["LongTermDebtCurrent", "DebtCurrent"], short_term_borrowings:["CommercialPaper", "ShortTermBorrowings"],
+  minority_interest:["MinorityInterest"],
   equity:["StockholdersEquity", "StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest"] };
 async function secFinancials({symbol, freq, periods}){
   const s = SYM(symbol); if(!s) throw new Error("Which ticker?");
@@ -2609,6 +2614,7 @@ async function secFinancials({symbol, freq, periods}){
     const byConcept = {}; items.forEach(x => { const k = String(x.concept || "").replace(/^[a-z-]+[_:]/i, ""); if(!(k in byConcept) && typeof x.value === "number") byConcept[k] = x.value; });
     const r = { period: f === "annual" ? `FY${d.year}` : `Q${d.quarter} FY${d.year}`, ended:String(d.endDate || "").slice(0, 10), form:d.form, filed:String(d.filedDate || "").slice(0, 10) };
     for(const [k, cs] of Object.entries(SEC_LINES)){ const c = cs.find(c => c in byConcept); if(c) r[k] = byConcept[c] / (k === "diluted_eps" ? 1 : 1e6); }
+    if((d.report.ic || []).some(x => /Depreciation/i.test(x.concept || "") && typeof x.value === "number" && x.value)) r.d_and_a_on_its_own_line = true;   // not inside cost of sales or SG&A
     if(r.operating_cash_flow !== undefined && r.capex !== undefined) r.free_cash_flow = r.operating_cash_flow - r.capex;
     if(r.revenue){ if(r.operating_income !== undefined) r.operating_margin_pct = r.operating_income / r.revenue * 100; if(r.free_cash_flow !== undefined) r.fcf_margin_pct = r.free_cash_flow / r.revenue * 100; if(r.gross_profit !== undefined) r.gross_margin_pct = r.gross_profit / r.revenue * 100; }
     if(r.income_tax !== undefined && r.pretax_income > 0) r.tax_rate_pct = r.income_tax / r.pretax_income * 100;
@@ -2670,7 +2676,7 @@ async function dcfScenarios({file_id, scenarios}){
   const vs = v => price && v !== null ? `${v >= price ? "+" : ""}${round2((v / price - 1) * 100)}%` : null;
   return { output:out.name, scenarios:res.map(r => ({ name:r.name, probability:r.probability !== null ? round2(r.probability * 100) + "%" : null, implied:r.implied, vs_price:vs(r.value) })),
     ...(weighted !== null ? { probability_weighted:round2(weighted), weighted_vs_price:vs(weighted), ...(Math.abs(totalP - 1) > 0.01 ? { note:"The odds didn't add up to 100%, so they were scaled." } : {}) } : {}),
-    ...(price ? { current_price:price } : {}), restored:"The sheet is back on the base case.",
+    ...(price ? { current_price:price } : {}), restored:"The sheet is back on the base case.", ...(auditNote(myFiles().find(f => f.id === file_id)) ? { check_up:auditNote(myFiles().find(f => f.id === file_id)) } : {}),
     how:"Say the three values and the weighted one in one or two sentences, against today's price. Offer to log the weighted value as the fair value (thesis_record). Information, not advice." };
 }
 async function dcfSensitivity({file_id, cells, step}){
@@ -2700,6 +2706,215 @@ async function dcfSensitivity({file_id, cells, step}){
   return { output:out.name, base_implied:base, ranked_by_impact:[...ranked, ...res.filter(r => r.swing === null || r.swing === undefined)],
     restored:"The sheet is back on the base case.",
     how:"Name the two assumptions that move the price the most and by how much ('a point of WACC is worth about $20 a share'); those are the ones to research hardest." };
+}
+
+/* DCF check-up: reads a finished DCF by its row labels, rebuilds the price independently, and looks for the mistakes that
+   quietly ruin a valuation (D&A counted twice, last year's balance sheet, a forecast year that's already over, assumptions
+   left over from the template company…), with what each is worth per share. Read-only: fixes go through dcf_set_inputs. */
+const COLS = i => { let s = ""; i++; while(i){ const m = (i - 1) % 26; s = String.fromCharCode(65 + m) + s; i = Math.floor((i - 1) / 26); } return s; };
+async function readGrid(file_id, formulas){
+  const id = encodeURIComponent(file_id), meta = await gfetch(`${SHEETS}${id}?fields=properties.title,sheets.properties(title,gridProperties)`);
+  const tabs = (meta.sheets || []).slice(0, 10).map(s => s.properties.title), q = tabs.map(t => "ranges=" + a1(`'${t.replace(/'/g, "''")}'!A1:T200`)).join("&");
+  const get = r => gfetch(`${SHEETS}${id}/values:batchGet?${q}&valueRenderOption=${r}`).then(j => (j.valueRanges || []).map(v => v.values || []));
+  const [vals, fx] = await Promise.all([get("UNFORMATTED_VALUE"), formulas ? get("FORMULA") : []]);
+  return { title:meta.properties?.title || "", tabs:tabs.map((name, k) => ({ name, ref:`'${name.replace(/'/g, "''")}'!`, v:vals[k] || [], f:fx[k] || [] })) };
+}
+const DCF_ROWS = {
+  price:/^(?:current )?(?:share|stock) price\b/i, shares:/^(?:fully )?diluted shares|^shares outstanding/i, cash:/^(?:plus:? )?cash\b/i, debt:/^(?:total |gross )?debt\b/i,
+  minority:/minority|non-?controlling/i, rf:/^risk[- ]?free/i, tax_wacc:/^tax rate \(wacc\)/i, we:/^(?:equity weight|weight of equity)/i, wacc:/^(?:wacc|discount rate|weighted average cost of capital)$/i,
+  g:/^(?:terminal|perpetual|perpetuity|long[- ]term) growth(?: rate)?$/i, multiple:/^(?:exit|terminal) .*multiple/i,
+  revenue:/^(?:total |net )?(?:revenues?|sales)$/i, cogs:/^cost of (?:sales|revenues?|goods)/i, ebit:/^(?:ebit|operating (?:income|profit)|income from operations)$/i, tax:/^(?:effective )?tax rate$/i,
+  da:/^(?:d&a|depreciation(?: (?:and|&) amorti[sz]ation)?)$/i, ebitda:/^ebitda$/i, nopat:/^nopat$/i, capex:/^(?:capex|capital expenditures?)$/i, nwc:/^(?:change|increase) in (?:nwc|net working capital|working capital)/i,
+  fcf:/^(?:unlevered free cash flow|unlevered fcf|ufcf|fcff|free cash flow(?: to firm)?)$/i, period:/^(?:discount )?period$/i, implied:/^(?:implied|fair) (?:share price|value per share|price)|^value per share/i };
+function mapDcf(grid){
+  const yearOf = x => { const m = String(x ?? "").trim().match(/^(?:FY\s?)?(20\d\d|\d\d)\s?(A|E|P|F)?$/i); return m && (m[1].length === 4 || /^FY|[AEPF]$/i.test(String(x).trim())) ? { y:m[1].length === 2 ? 2000 + Number(m[1]) : Number(m[1]), kind:(m[2] || "").toUpperCase() } : null; };
+  let best = null;
+  for(const tab of grid.tabs){
+    // the year header sits just above the revenue row: take the tab where both a year header and a free cash flow row exist
+    const label = r => String((tab.v[r] || []).find(x => typeof x === "string" && x.trim()) || "").trim();
+    const nums = r => (tab.v[r] || []).some(x => typeof x === "number");
+    const row = {}; tab.v.forEach((_, r) => { if(!nums(r)) return; const l = label(r); for(const [k, re] of Object.entries(DCF_ROWS)) if(!(k in row) && re.test(l)) row[k] = r; });
+    const head = tab.v.findIndex(cells => (cells || []).map(yearOf).filter(Boolean).length >= 3);
+    const score = Object.keys(row).length + (head >= 0 ? 5 : 0);
+    if(!best || score > best.score) best = { tab, row, head, score };
+  }
+  if(!best || best.head < 0 || !("fcf" in best.row) || !("revenue" in best.row)) return null;
+  const { tab, row, head } = best, at = (k, c) => { const x = k in row ? tab.v[row[k]]?.[c] : undefined; return typeof x === "number" ? x : null; };
+  const one = k => { const x = k in row ? tab.v[row[k]].find(x => typeof x === "number") : undefined; return x ?? null; };
+  const years = tab.v[head].map((x, c) => ({ c, ...(yearOf(x) || {}) })).filter(x => x.y);
+  const hasFcf = c => at("fcf", c) !== null;
+  years.forEach(x => { x.forecast = /[EPF]/.test(x.kind) || (!x.kind && hasFcf(x.c)); });
+  const cell = (k, c) => `${tab.ref}${COLS(c)}${row[k] + 1}`, formula = (k, c) => String(tab.f[row[k]]?.[c] ?? "");
+  return { tab, row, at, one, cell, formula, actual:years.filter(x => !x.forecast), forecast:years.filter(x => x.forecast && hasFcf(x.c)) };
+}
+/* The price, worked out again from the sheet's own rows. adj changes one thing at a time, to say what a mistake is worth. */
+function repriceDcf(m, adj = {}){
+  const f = m.forecast, wacc = m.one("wacc") + (adj.wacc || 0), g = m.one("g"), mult = m.one("multiple"), shares = adj.shares || m.one("shares");
+  if(!f.length || !(wacc > 0) || !shares) return null;
+  const flows = f.map((x, i) => ({ t:m.at("period", x.c) ?? i + 1, cf:m.at("fcf", x.c) - (adj.noDoubleDA ? (m.at("da", x.c) || 0) * (1 - (m.at("tax", x.c) ?? 0.25)) : 0), ebitda:(m.at("ebitda", x.c) ?? NaN) - (adj.noDoubleDA ? m.at("da", x.c) || 0 : 0) }));
+  const pv = flows.reduce((a, x) => a + x.cf / Math.pow(1 + wacc, x.t), 0), end = flows.at(-1), d = Math.pow(1 + wacc, end.t);
+  const net = (adj.net_debt ?? Math.abs(m.one("debt") || 0) - (m.one("cash") || 0)) + (adj.minority ?? Math.abs(m.one("minority") || 0));
+  const share = tv => (pv + tv / d - net) / shares, tvP = g !== null && wacc > g ? end.cf * (1 + g) / (wacc - g) : null, tvX = mult && end.ebitda > 0 ? end.ebitda * mult : null;
+  return { perpetuity:tvP === null ? null : share(tvP), exit:tvX === null ? null : share(tvX), tv_share:tvP === null ? null : tvP / d / (pv + tvP / d),
+    implied_multiple:tvP !== null && end.ebitda > 0 ? tvP / end.ebitda : null, implied_growth:tvX === null ? null : (tvX * wacc - end.cf) / (tvX + end.cf) };
+}
+async function dcfAudit({file_id, risk_free_now, fiscal_year_end_month}){
+  needWebsite();
+  const grid = await readGrid(file_id, true), m = mapDcf(grid);
+  if(!m) throw new Error("Couldn't recognise the layout: the check-up needs one tab with a row of years and rows labelled Revenue and Unlevered free cash flow. Read the sheet with dcf_inspect and check it by hand instead, saying it was a manual check.");
+  const file = myFiles().find(f => f.id === file_id), tick = SYM(file?.ticker || String(grid.tabs.flatMap(t => t.v).find(r => /^ticker$/i.test(String(r?.[0] || "")))?.[1] || ""));
+  const safe = p => p.catch(e => ({ error:e.message }));
+  const [ann, qtr, live] = await Promise.all([
+    tick ? safe(secFinancials({ symbol:tick, freq:"annual", periods:6 })) : {}, tick ? safe(secFinancials({ symbol:tick, freq:"quarterly", periods:1 })) : {},
+    tick ? quotes({ symbols:[tick] }).then(r => r[0]).catch(() => null) : null ]);
+  const filed = ann.periods || [], findings = [], ok = [], skipped = [], base = repriceDcf(m), sheetPx = m.row.implied === undefined ? [] : m.tab.v[m.row.implied].filter(x => typeof x === "number");
+  const pct = v => (Math.round(v * 1000) / 10) + "%", big = v => Math.round(v).toLocaleString("en-CA");
+  const move = adj => { const r = base && repriceDcf(m, adj); if(!r) return null; const d = k => base[k] === null || r[k] === null ? undefined : `${round2(base[k])} → ${round2(r[k])}`; return { perpetuity:d("perpetuity"), exit_multiple:d("exit") }; };
+  const flag = (level, what, fix, effect) => findings.push({ level, what, fix, ...(effect ? { price_per_share:effect } : {}) });
+  const last = m.actual.at(-1), f1 = m.forecast[0], fN = m.forecast.at(-1), near = (a, b, tol) => Math.abs(a - b) <= tol * Math.max(Math.abs(b), 1e-9);
+
+  // 1. broken cells, and does the arithmetic hold together?
+  const broken = grid.tabs.flatMap(t => t.v.flatMap((r, i) => (r || []).map((x, c) => /^#(?:REF!|NAME\?|VALUE!|DIV\/0!|N\/A|ERROR!|NUM!)/.test(String(x)) ? `${t.ref}${COLS(c)}${i + 1}` : null).filter(Boolean)));
+  if(broken.length) flag("serious", `${broken.length} cell(s) show an error: ${broken.slice(0, 8).join(", ")}.`, "Fix these before trusting any output.");
+  if(base && sheetPx.length){
+    const mine = [base.perpetuity, base.exit].filter(x => x !== null);
+    if(sheetPx.slice(0, 2).every(p => mine.some(x => near(x, p, 0.01)))) ok.push(`Arithmetic: rebuilt independently and got the same ${mine.map(x => round2(x)).join(" and ")} a share.`);
+    else flag("serious", `The sheet says ${sheetPx.slice(0, 2).map(x => round2(x)).join(" / ")} a share; rebuilding it from its own cash flows, WACC and net debt gives ${mine.map(x => round2(x)).join(" / ")}.`, "Something between the cash flows and the price doesn't tie (discounting, terminal value or the bridge from EV to equity). Trace it, or say what the sheet does differently (e.g. mid-year discounting, extra bridge items).");
+  } else skipped.push("Rebuilding the price (needs WACC, shares and an implied price row).");
+
+  // 2. D&A counted twice: added back to cash flow although EBIT never had it taken off
+  const daFx = "da" in m.row && "ebit" in m.row && f1 ? new RegExp(`\\$?${COLS(f1.c)}\\$?${m.row.da + 1}(?!\\d)`) : null, daInEbit = daFx?.test(m.formula("ebit", f1.c));
+  if(daFx && !daInEbit && !near(m.at("da", f1.c) || 0, 0, 0.01)){
+    const gaps = m.actual.map(x => { const s = filed.find(p => p.period === `FY${x.y}`), da = m.at("da", x.c), e = m.at("ebit", x.c); return s?.operating_income !== undefined && da > 0 && e !== null ? (e - s.operating_income) / da : null; }).filter(x => x !== null);
+    const ownLine = filed.some(p => p.d_and_a_on_its_own_line), looksDouble = gaps.filter(x => x > 0.5 && x < 1.6).length, clean = gaps.filter(x => Math.abs(x) <= 0.3).length;
+    const cols = [...m.actual, ...m.forecast].filter(x => m.at("ebit", x.c) !== null && m.formula("ebit", x.c).startsWith("="));
+    const fix = { how:"Take D&A off in the EBIT row. Ask the user first, then write these with dcf_set_inputs (Jarvis's own copies only) and run the check-up again.", cells:cols.map(x => ({ cell:m.cell("ebit", x.c), value:`${m.formula("ebit", x.c)}-${COLS(x.c)}${m.row.da + 1}` })) };
+    const effect = move({ noDoubleDA:true });
+    if(clean > looksDouble) ok.push("D&A: EBIT matches the operating income the company filed, so adding D&A back is right.");
+    else if(looksDouble || (ownLine && !gaps.length)) flag("serious", `D&A is counted twice. ${looksDouble ? "The sheet's EBIT is higher than the filed operating income by about the size of D&A" : "The company reports D&A as its own expense line, outside cost of sales and SG&A"}, and the sheet never takes it off, then adds it back to cash flow and EBITDA.`, fix, effect);
+    else flag("check", "D&A might be counted twice: the sheet doesn't take it off anywhere visible before adding it back, and the filings couldn't settle it.", { ...fix, how:"Open the income statement in the annual report. If D&A has its own line, it's double counted: " + fix.how + " If it's inside cost of sales and SG&A, the sheet is right." }, effect);
+  }
+
+  // 3. history: holes, and revenue against the filings
+  const gm = x => { const r = m.at("revenue", x.c), c = m.at("cogs", x.c); return r ? { missing:c === null || c === 0, r } : null; };
+  if("cogs" in m.row){ const miss = m.actual.filter(x => gm(x)?.missing); if(miss.length && miss.length < m.actual.length) flag("check", `Cost of sales is missing for ${miss.map(x => x.y).join(", ")}, so that year's margins are meaningless.`, "Fill it in from the filing."); }
+  if("tax" in m.row){ const noTax = m.actual.filter(x => (m.at("ebit", x.c) || 0) > 0 && Math.abs(m.at("tax", x.c) ?? 0) < 0.005); if(noTax.length) flag("check", `Taxes look blank for ${noTax.map(x => x.y).join(", ")} (0% tax on a profit).`, "Fill in the tax line, or confirm the company really paid none."); }
+  if(filed.length){
+    const off = m.actual.map(x => { const s = filed.find(p => p.period === `FY${x.y}`)?.revenue, r = m.at("revenue", x.c); return s && r && !near(r, s, 0.03) ? `${x.y}: sheet ${big(r)}, filed ${big(s)}` : null; }).filter(Boolean);
+    if(off.length) flag("check", `Revenue differs from the filings (${off.join("; ")}).`, "Fine if it's a deliberate definition (e.g. excluding reimbursed costs); then margins must use the same base. Otherwise fix it."); else ok.push("Revenue history matches the filings.");
+  } else skipped.push(`History against the filings${ann.error ? ` (${ann.error})` : " (no SEC filings for this company)"}: compare with the annual report.`);
+
+  // 4. balance sheet and share count: from the latest quarter?
+  const q = qtr.periods?.[0], debtQ = q ? (q.long_term_debt || 0) + (q.current_debt || 0) + (q.short_term_borrowings || 0) : 0, cashQ = q ? (q.cash || 0) + (q.short_term_investments || 0) : 0, eq = base ? Math.abs((base.perpetuity ?? base.exit) * m.one("shares")) : 0;
+  if(q && debtQ && q.cash !== undefined && m.one("debt") !== null){
+    const mine = Math.abs(m.one("debt")) - (m.one("cash") || 0), theirs = debtQ - cashQ;
+    if(Math.abs(mine - theirs) > 0.02 * eq) flag("serious", `The balance sheet is out of date: net debt is ${big(mine)} in the sheet, ${big(theirs)} in the ${q.form} for ${q.ended} (debt ${big(debtQ)}, cash and short-term investments ${big(cashQ)}).`, "Update debt and cash, or confirm the difference is deliberate (preferred shares, stakes, guarantees).", move({ net_debt:theirs }));
+    else ok.push(`Net debt agrees with the ${q.form} for ${q.ended}.`);
+  } else skipped.push("Debt and cash against the latest quarter: check them in the newest report.");
+  if(q?.minority_interest > 0.01 * eq && !("minority" in m.row)) flag("check", `Minority interests of ${big(q.minority_interest)} aren't taken off before dividing by shares.`, "Add them to the bridge from enterprise value to equity.", move({ minority:q.minority_interest }));
+  const shF = q?.diluted_shares, shS = m.one("shares");
+  if(shF > 0 && shS > 0){ if(!near(shS, shF, 0.03)) flag("check", `Diluted shares: ${round2(shS)}m in the sheet, ${round2(shF)}m filed.`, "Update the share count.", move({ shares:shF })); else ok.push("Diluted shares agree with the filing."); }
+  if(live && typeof live.price === "number" && m.one("price") && !near(m.one("price"), live.price, 0.05)) flag("check", `The sheet's share price is ${round2(m.one("price"))}; it's now ${round2(live.price)}.`, "Update it: the upside and the WACC weights depend on it.");
+
+  // 5. timing: is the first forecast year still ahead?
+  if(f1){
+    const fye = Number(fiscal_year_end_month) || Number(filed[0]?.ended?.slice(5, 7)) || 0, end = new Date(f1.y, fye || 12, 0, 23, 59), left = (end - Date.now()) / (365.25 * 864e5), t1 = m.at("period", f1.c) ?? 1;
+    if(left < 0) flag("serious", `${f1.y} is treated as a forecast a full year away, but that year is already over.`, `Roll the model forward: put in ${f1.y} actuals and make ${f1.y + 1} the first forecast year.`);
+    else if(t1 - left > 0.5) flag("check", `${f1.y} has only about ${Math.max(1, Math.round(left * 12))} month(s) left but is discounted as a full year, and most of its cash is already in the balance sheet.`, `Value from the end of ${f1.y}: start the cash flows in ${f1.y + 1}, ideally discounted mid-year.`);
+    else ok.push("Timing: the first forecast year is genuinely ahead.");
+    if(!fye) skipped.push("Fiscal year end is unknown, so December was assumed: pass fiscal_year_end_month if it's different.");
+  }
+
+  // 6. discount rate and terminal value
+  const g = m.one("g"), w = m.one("wacc"), rfS = m.one("rf"), rfN = asRate(risk_free_now);
+  if(rfN && rfS){ if(Math.abs(rfN - rfS) > 0.004) flag("check", `The risk-free rate is ${pct(rfS)} in the sheet; the 10-year yield is now ${pct(rfN)}.`, "Update it: it feeds the whole discount rate.", move({ wacc:(rfN - rfS) * (m.one("we") ?? 1) })); else ok.push("Risk-free rate is current."); }
+  else if(rfS) skipped.push(`Risk-free rate (${pct(rfS)} in the sheet) against today's 10-year yield: look the yield up and run again with risk_free_now.`);
+  if(g !== null && w !== null){
+    if(g >= (rfN || rfS || 0.05)) flag("serious", `Terminal growth of ${pct(g)} is at or above the risk-free rate: the company would outgrow the economy forever.`, "Use 2% to 3%.");
+    else if(g > 0.03 || w - g < 0.05) flag("check", `Terminal growth of ${pct(g)} against a ${pct(w)} WACC leaves a gap of only ${round2((w - g) * 100)} points, so small changes swing the price a lot.`, "2% to 3% is the usual range; test 2.5%.");
+  }
+  if(base?.perpetuity != null && base.exit != null){
+    const gap = Math.abs(base.exit - base.perpetuity) / Math.min(Math.abs(base.exit), Math.abs(base.perpetuity));
+    if(gap > 0.25) flag("check", `The two terminal values disagree by ${Math.round(gap * 100)}%: the ${round2(m.one("multiple"))}x exit assumes ${pct(base.implied_growth)} growth forever, while ${pct(g)} growth is worth only ${round2(base.implied_multiple)}x EBITDA.`, "Decide which one you believe. Often the answer is a fade: five more years with growth easing down before the terminal year.");
+    else ok.push("The two terminal value methods broadly agree.");
+  }
+  if(base?.tv_share > 0.8) flag("note", `${Math.round(base.tv_share * 100)}% of the value comes after the forecast years.`, "Normal for a growing company, but the margin of safety should be wider.");
+
+  // 7. assumptions that don't fit together
+  const mg = x => m.at("ebit", x.c) !== null && m.at("revenue", x.c) ? m.at("ebit", x.c) / m.at("revenue", x.c) : null;
+  if(last && fN && mg(last) !== null && mg(fN) - mg(last) > 0.05) flag("check", `EBIT margin climbs from ${pct(mg(last))} (${last.y}) to ${pct(mg(fN))} (${fN.y}).`, "Name what drives it, or test the price with today's margin.");
+  const cap = Math.abs(m.at("capex", fN.c) || 0), daN = m.at("da", fN.c) || 0;
+  if("capex" in m.row && daN > 0 && cap < 0.85 * daN) flag("check", `In ${fN.y} capex (${big(cap)}) is below D&A (${big(daN)}), and that's carried on forever: the company would shrink while its revenue grows.`, "Bring them together in the last year.");
+  const tN = m.at("tax", fN.c), tW = m.one("tax_wacc"); if(tN !== null && tW !== null && Math.abs(tN - tW) > 0.05) flag("check", `Profits are taxed at ${pct(tN)} but the WACC uses ${pct(tW)}.`, "Low rates from credits rarely last forever: use the normal rate at least in the terminal year.");
+  const growN = m.forecast.length > 1 ? m.at("revenue", fN.c) / m.at("revenue", m.forecast.at(-2).c) - 1 : null;
+  if(growN !== null && g !== null && growN - g > 0.05) flag("note", `Growth falls off a cliff from ${pct(growN)} in ${fN.y} to ${pct(g)} forever.`, "Adding a fade period usually raises the value and is more realistic.");
+
+  // 8. forecast rows still identical to the template company's
+  const t = store.get("jarvis.dcfTemplate", null);
+  if(t?.file_id && t.file_id !== file_id){
+    const tg = await readGrid(t.file_id).catch(() => null), tt = tg?.tabs.find(x => x.name === m.tab.name) || tg?.tabs[0];
+    if(tt){
+      const same = m.tab.v.map((r, i) => { const xs = m.forecast.map(x => [r?.[x.c], tt.v[i]?.[x.c], String(m.tab.f[i]?.[x.c] ?? "")]);
+        return xs.length > 2 && r?.[0] && r[0] === tt.v[i]?.[0] && !DCF_ROWS.period.test(r[0]) && xs.every(([a, b, f]) => typeof a === "number" && a !== 0 && a === b && !f.startsWith("=")) ? String(r[0]) : null; }).filter(Boolean);
+      if(same.length) flag("check", `These forecast rows are identical to the template's: ${same.slice(0, 8).join(", ")}.`, "They may be left over from the template company. Confirm each was chosen for this one."); else ok.push("No forecast rows left over from the template.");
+    } else skipped.push("Left-over template assumptions (couldn't open the template).");
+  }
+
+  const order = { serious:0, check:1, note:2 }; findings.sort((a, b) => order[a.level] - order[b.level]);
+  const serious = findings.filter(x => x.level === "serious").length;
+  if(file) rememberFile({ ...file, audit:{ at:Date.now(), serious } });
+  const cur = live?.currency, rates = cur && cur !== "CAD" ? await fxRates().catch(() => null) : null, cad = v => v != null && rates ? round2(toCAD(v, cur, rates)) : undefined;
+  return { sheet:grid.title, verdict: serious ? `${serious} serious problem(s): don't rely on this value yet` : findings.some(x => x.level === "check") ? "No serious errors; some points to confirm" : "Clean",
+    value_per_share:base ? { perpetuity:base.perpetuity === null ? null : round2(base.perpetuity), exit_multiple:base.exit === null ? null : round2(base.exit), ...(rates ? { currency:cur, perpetuity_cad:cad(base.perpetuity), exit_multiple_cad:cad(base.exit) } : {}) } : null,
+    findings, passed:ok, not_checked:skipped,
+    how:"Say the verdict, then the one or two findings that move the price most, with before and after. Put the full list on screen (show_on_screen). Say what was not checked; look up what you can and run again. Never fix anything without the user's yes. The effects are measured one at a time and don't add up exactly." };
+}
+const auditNote = f => !f?.audit ? "This DCF hasn't had its check-up yet: run dcf_audit before relying on the value." : f.audit.serious ? `The last check-up found ${f.audit.serious} serious problem(s) that aren't fixed yet: say so with the value.` : null;
+
+/* Holdings review: the user's own portfolio sheet (a table headed Holding / Shares / Price / Value…), weighed against their
+   bear, base and bull values. Read-only. Everything in C$. */
+async function holdingsReview({file_id}){
+  needWebsite();
+  let id = file_id || store.get("jarvis.holdingsSheet", null);
+  const isHead = r => { const c = (r || []).map(x => String(x).trim().toLowerCase()); return c.includes("holding") && c.includes("shares") && c.some(x => /^value/.test(x)); };
+  const open = async x => { const g = await readGrid(x).catch(() => null); const tab = g?.tabs.find(t => t.v.some(isHead)); return tab ? { title:g.title, tab } : null; };
+  let hit = id ? await open(id) : null;
+  if(!hit && !file_id){
+    const r = await gfetch(`${DRIVE}?` + new URLSearchParams({ q:"name contains 'Portfolio' and mimeType = 'application/vnd.google-apps.spreadsheet' and trashed = false", orderBy:"modifiedTime desc", pageSize:"6", fields:"files(id,name)" }));
+    for(const f of r.files || []){ hit = await open(f.id); if(hit){ id = f.id; break; } }
+  }
+  if(!hit) throw new Error("Couldn't find a portfolio sheet with a table headed Holding, Shares, Price and Value. Ask the user which Google Sheet it is, find it with search_drive and pass its file_id.");
+  store.set("jarvis.holdingsSheet", id);
+  const v = hit.tab.v, h = v.findIndex(isHead), head = v[h].map(x => String(x).trim().toLowerCase()), col = re => head.findIndex(x => re.test(x));
+  const C = { name:col(/^holding$/), ticker:col(/^ticker/), shares:col(/^shares$/), price:col(/^price/), value:col(/^value/), bear:col(/^bear/), base:col(/^base/), bull:col(/^bull/), target:col(/^target/), add:col(/^add below|^buy below/) };
+  const n = (r, k) => C[k] >= 0 && typeof r[C[k]] === "number" ? r[C[k]] : null, stocks = [], other = [];
+  let past = false;
+  for(const r of v.slice(h + 1)){
+    const name = String(r?.[C.name] || "").trim(); if(!name) { if(past) break; continue; }
+    if(/^watchlist/i.test(name) || /^total portfolio/i.test(name)) break;
+    if(/^total/i.test(name)){ past = true; continue; }
+    const val = n(r, "value"); if(!val || !n(r, "shares")) continue;
+    (past ? other : stocks).push({ name, ticker:String(r[C.ticker] || ""), cad:val, price:n(r, "price"), bear:n(r, "bear"), base:n(r, "base"), bull:n(r, "bull"), target:n(r, "target"), add:n(r, "add") });
+  }
+  if(!stocks.length) throw new Error("The portfolio table has no stocks with shares and a value.");
+  const total = stocks.reduce((a, s) => a + s.cad, 0), all = total + other.reduce((a, s) => a + s.cad, 0), P = x => Math.round(x * 1000) / 10 + "%", at = (s, k) => s[k] && s.price ? s.cad * s[k] / s.price : null;
+  const ths = theses(), rows = stocks.map(s => {
+    const w = s.cad / total, up = s.base && s.price ? s.base / s.price - 1 : null, dn = s.bear && s.price ? s.bear / s.price - 1 : null, flags = [], sym = SYM(s.ticker.split(":").pop()), dcf = myFiles().filter(f => f.kind === "dcf" && SYM(f.ticker) === sym).at(-1), th = Object.values(ths).find(t => t.symbol.split(".")[0] === sym.split(".")[0]);
+    if(s.base === null) flags.push("no base value: can't judge it"); else if(s.bear === null || s.bull === null) flags.push("only a base value: no bear or bull case");
+    if(up !== null && up < 0) flags.push(`trades ${P(s.price / s.base - 1)} above the base value`);
+    if(dn !== null && dn >= 0) flags.push("trades below its own bear case: either a real bargain or the bear case isn't bearish enough. Stress it before trusting it");
+    if(s.bull && s.price > s.bull) flags.push("above even the bull case");
+    if(s.add && s.price <= s.add) flags.push(`at or below the add level of ${s.add}`); else if(s.add && s.price <= s.add * 1.05) flags.push(`within 5% of the add level of ${s.add}`);
+    if(s.target !== null && Math.abs(w - s.target) > 0.05) flags.push(`weight ${P(w)} vs target ${P(s.target)}: about C$${Math.round(Math.abs(s.target - w) * total).toLocaleString("en-CA")} ${w > s.target ? "over" : "short"} at today's size`);
+    if(dcf && auditNote(dcf)) flags.push(auditNote(dcf));
+    if(!th) flags.push("no written thesis");
+    return { holding:s.name, value_cad:Math.round(s.cad), weight:P(w), ...(up !== null ? { to_base:P(up) } : {}), ...(dn !== null ? { to_bear:P(dn) } : {}), ...(up > 0 && dn < 0 ? { reward_to_risk:round2(up / -dn) + " to 1" } : {}), flags };
+  });
+  const sum = k => stocks.every(s => at(s, k) !== null) ? Math.round(stocks.reduce((a, s) => a + at(s, k), 0)) : null, missing = k => stocks.filter(s => at(s, k) === null).map(s => s.name);
+  const part = k => { const has = stocks.filter(s => at(s, k) !== null); return has.length ? { stocks_covered:has.length, now_cad:Math.round(has.reduce((a, s) => a + s.cad, 0)), then_cad:Math.round(has.reduce((a, s) => a + at(s, k), 0)), ...(missing(k).length ? { left_out:missing(k) } : {}) } : null; };
+  return { sheet:hit.title, stocks_cad:Math.round(total), everything_cad:Math.round(all), ...(other.length ? { other_assets:other.map(o => ({ name:o.name, value_cad:Math.round(o.cad), share_of_everything:P(o.cad / all) })) } : {}),
+    largest_stock:rows.reduce((a, b) => parseFloat(b.weight) > parseFloat(a.weight) ? b : a).holding, holdings:rows, if_all_reach:{ bear:part("bear"), base:part("base"), bull:part("bull") }, ...(sum("bear") === null ? { gap:"The bear total leaves out stocks without a bear value, so the real downside is bigger than it looks." } : {}),
+    how:"All in C$. Lead with the holding that most needs a decision and why, then the overall upside against downside. A concentrated portfolio can be deliberate: don't call it a mistake, but do say what a bad case costs in dollars. Push back where the numbers don't support a position. Reasoning, not advice: never tell them to buy or sell. Currency moves are not in the bear, base and bull figures." };
 }
 
 /* market data: Finnhub (free key at finnhub.io) */
@@ -3854,6 +4069,11 @@ const tools = [
     execute: input => reverseDcf(input) },
   { name:"sec_financials", description:"A company's numbers exactly as filed with the SEC (10-K annual or 10-Q quarterly): revenue, gross and operating income, pretax income and tax, net income, diluted EPS and shares, D&A, stock comp, operating cash flow, capex, free cash flow, margins, tax rate, cash, debt and net debt, with the filing date and a link. US-listed SEC filers only; use it for DCF historicals instead of web search.",
     inputSchema:{type:"object",properties:{symbol:{type:"string"},freq:{type:"string",enum:["annual","quarterly"]},periods:{type:"number"}},required:["symbol"]}, execute: input => secFinancials(input) },
+  { name:"dcf_audit", description:"Independent check-up of a DCF sheet (read-only): rebuilds the price from its own cash flows and looks for D&A counted twice, an out-of-date balance sheet or share count, a first forecast year that's already over, a stale risk-free rate, terminal value problems, holes in the history and assumptions left over from the template, with what each is worth per share. Run it before quoting any finished DCF, or when the user asks to check one. Works on any DCF Google Sheet, including ones Jarvis didn't make.",
+    inputSchema:{type:"object",properties:{file_id:{type:"string"},risk_free_now:{type:"string",description:"today's 10-year government yield in the company's currency, e.g. '4.9%' (look it up first)"},fiscal_year_end_month:{type:"number",description:"1-12, only if the company isn't an SEC filer and its year doesn't end in December"}},required:["file_id"]},
+    execute: input => dcfAudit(input) },
+  { name:"holdings_review", description:"Reviews the user's stock holdings from their own portfolio Google Sheet (read-only), in C$: each one's weight, distance to their bear, base and bull values, reward against risk, targets and add levels, and what the whole portfolio is worth in each case. Finds the sheet by itself; pass file_id only if it picks the wrong one.",
+    inputSchema:{type:"object",properties:{file_id:{type:"string"}}}, execute: input => holdingsReview(input || {}) },
   { name:"dcf_scenarios", description:"Bear / base / bull on a DCF Jarvis made: writes each scenario's assumptions, reads the implied price, then puts the sheet back exactly as it was. Give each scenario a name, probability and the cells to change. Returns each value, the probability-weighted value and each against today's price.",
     inputSchema:{type:"object",properties:{file_id:{type:"string"},scenarios:{type:"array",items:{type:"object",properties:{name:{type:"string"},probability:{type:"number",description:"e.g. 25 or 0.25"},values:{type:"array",items:{type:"object",properties:{cell:{type:"string"},value:{type:["string","number"]}},required:["cell","value"]}}},required:["name","values"]}}},required:["file_id","scenarios"]},
     execute: input => dcfScenarios(input) },
@@ -5177,7 +5397,7 @@ apiTools[apiTools.length - 1].cache_control = CACHE;   // the tool list is ident
 
 /* cost meter: what the API key has spent, estimated from the usage Claude reports with every answer */
 const PRICES = {   // US$ per million tokens: input, output, cache read (cache writes cost 1.25x input)
-  "claude-opus-5-5":[4, 20, .2], "claude-opus-5":[5, 25, .5], "claude-opus-4-8":[5, 25, .5], "claude-haiku-5-5":[.1, .5, .01] };
+  "claude-opus-5-6":[4, 20, .2], "claude-opus-5-5":[4, 20, .2], "claude-opus-5":[5, 25, .5], "claude-opus-4-8":[5, 25, .5], "claude-haiku-5-5":[.1, .5, .01] };
 function addCost(data){
   const u = data?.usage; if(!u) return;
   const [pin, pout, pread] = PRICES[data.model] || PRICES[model] || PRICES["claude-opus-5-5"];
@@ -5252,7 +5472,7 @@ async function readStream(res, onText){
 // Anything that touches email, calendar, files or sheets always stays on the main model.
 const QUICK_Q = /^(?:(?:hi|hello|hey|yo|good (?:morning|afternoon|evening|night)|thanks?|thank you|cheers|how are you|how'?s it going|what'?s up)\b|what(?:'s| is) the (?:time|date|day)\b|what time is it|what day is it|what'?s today'?s date|(?:set|start) an? .{0,25}timer|tell me a joke|(?:what'?s|how'?s|what is) the weather|(?:will|is) it (?:going to )?(?:rain|snow|be (?:sunny|cold|hot|warm))|do i need an? (?:umbrella|jacket|coat))/i;
 const NOT_QUICK = /mail|calendar|meeting|schedule|draft|drive|sheet|dcf|comps|remind|book|file|doc|portfolio|stock|and then|after that|also\b/i;
-const DEEP_Q = /\b(?:dcf|valuation|thesis|bear case|bull case|devil'?s advocate|attack my|pricing in|priced in|reverse dcf|scenario|sensitivit|valu(?:e|ing) |comps\b|compar|analy[sz]|assess|evaluat|pros and cons|trade-?offs?|strateg|forecast|projection|explain why|why (?:is|are|did|does|do|would|should|has|have)\b|should i\b|break (?:it |this )?down|in depth|deep dive|think (?:hard|carefully|it through)|research|summari[sz]e|review|plan (?:for|out|my (?:week|month|trip))|what would happen|how (?:does|do) .{0,30} work)/i;
+const DEEP_Q = /\b(?:dcf|valuation|audit|double[- ]check|fair value|margin of safety|positioned|thesis|bear case|bull case|devil'?s advocate|attack my|pricing in|priced in|reverse dcf|scenario|sensitivit|valu(?:e|ing) |comps\b|compar|analy[sz]|assess|evaluat|pros and cons|trade-?offs?|strateg|forecast|projection|explain why|why (?:is|are|did|does|do|would|should|has|have)\b|should i\b|break (?:it |this )?down|in depth|deep dive|think (?:hard|carefully|it through)|research|summari[sz]e|review|plan (?:for|out|my (?:week|month|trip))|what would happen|how (?:does|do) .{0,30} work)/i;
 // "Think harder" gets the most thinking time, even with smart speed off
 const THINK_HARDER = /\b(?:think (?:harder|deeper|really hard|properly|it through|about (?:it|this|that) (?:properly|carefully|harder))|take your time|really think|give it (?:some |real |proper )?thought|use your (?:whole|full) brain)\b/i;
 function route(text){
@@ -5261,11 +5481,15 @@ function route(text){
   if(!smartOn) return { model, effort:"low", lane:"normal" };
   if(model !== "claude-haiku-5-5" && t.split(/\s+/).length <= 12 && QUICK_Q.test(t) && !NOT_QUICK.test(t)) return { model:"claude-haiku-5-5", effort:"low", lane:"quick" };
   if(DEEP_Q.test(t)) return { model, effort: /think (?:hard|carefully|it through)|in depth|deep dive/i.test(t) ? "high" : "medium", lane:"deep" };
+  if(Date.now() < financeUntil) return { model, effort:"medium", lane:"valuation" };
   return { model, effort:"low", lane:"normal" };
 }
 // A correction ("no, I meant…") gets a short reminder to Claude to save anything lasting it reveals
 const CORRECTION = /^(?:jarvis[\s,]*)?(?:no[,.!]?\s+(?!(?:thanks?|thank you|problem|worries|rush|need|way|idea|doubt|wonder)\b)\S|nope\b|not (?:that|quite|what i)|not [\w'-]+(?: [\w'-]+)?[,;] |that'?s (?:wrong|not (?:right|it|what))|wrong\b|actually[, ]|i (?:said|meant|told you|asked)\b|you (?:got (?:it|that) wrong|misheard|misunderstood)|i didn'?t (?:say|mean|ask))/i;
 function withCorrectionHint(text){ return CORRECTION.test(text.trim()) ? text + "\n[This sounds like a correction. Fix it, and if it shows a lasting preference or fact, save it with remember.]" : text; }
+// Mid-valuation, short replies ("12 percent", "yes, fix it") still deserve real thinking: finance tools keep the focus for 10 minutes
+const FINANCE_TOOL = /^(?:dcf_|thesis_|reverse_dcf|sec_financials|holdings_review|build_comps)/;
+let financeUntil = 0;
 let apiSystem = null, webOn = true, fetchOn = true, apiEffort = "low", effortTurns = true;
 async function askApi(text, signal, onText){
   if(apiMsgs.length > 120) apiMsgs = [];
@@ -5279,16 +5503,19 @@ async function askApi(text, signal, onText){
   // streamed words go to onText as they arrive, with a space between separate blocks of text
   let said = "", block = null;
   try{
-    for(let round = 0; round < 10; round++){
+    let maxRounds = 10;   // a full DCF needs many small steps
+    for(let round = 0; round < maxRounds; round++){
       const feed = (w, i) => { if(block !== round + ":" + i){ block = round + ":" + i; if(said && !/\s$/.test(said) && /^[\w"'(]/.test(w)) w = " " + w; } said += w; onText?.(w); };
       const web = m === "claude-haiku-5-5" ? { type:"web_search_20250305", name:"web_search", max_uses:8 } : { type:"web_search_20260209", name:"web_search", max_uses:8 };
       // Opens web pages on Anthropic's side (a browser page can't read other sites itself): only Centris and DuProprio listing pages, CMHC's rules and SEC filings
       const pages = { type: m === "claude-haiku-5-5" ? "web_fetch_20250910" : "web_fetch_20260209", name:"web_fetch", max_uses:8, allowed_domains:["centris.ca", "duproprio.com", "cmhc-schl.gc.ca", "sec.gov"], max_content_tokens:12000 };
-      const body = { model:m, max_tokens: apiEffort === "xhigh" ? 32000 : 8000, system:apiSystem, messages:apiMsgs, tools: [...apiTools, ...(webOn ? [web] : []), ...(fetchOn ? [pages] : [])], output_config:{effort:"low"}, cache_control:CACHE, stream:true };   // also cache the conversation so far; stream so Jarvis can start talking early
+      const body = { model:m, max_tokens: apiEffort === "xhigh" ? 32000 : apiEffort === "low" ? 8000 : 16000, system:apiSystem, messages:apiMsgs, tools: [...apiTools, ...(webOn ? [web] : []), ...(fetchOn ? [pages] : [])], output_config:{effort:"low"}, cache_control:CACHE, stream:true };   // also cache the conversation so far; stream so Jarvis can start talking early
       const headers = { "content-type":"application/json", "x-api-key":apiKey, "anthropic-version":"2023-06-01", "anthropic-dangerous-direct-browser-access":"true" };
       const betas = [];
       if(m !== "claude-haiku-5-5"){ body.fallbacks = "default"; betas.push("server-side-fallback-2026-07-01"); }
       if(apiMsgs.some(x => x.output_config)) betas.push("mid-conversation-output-config-2026-07-01");
+      // Opus 5.6 refuses a conversation whose tools changed along the way (a quick question answered by Haiku does that): let it drop the old thinking instead
+      if(m === "claude-opus-5-6"){ body.thinking = { type:"adaptive", block_binding:{ prefix_mismatch_behavior:"drop_block" } }; betas.push("thinking-binding-controls-2026-08-01"); }
       if(betas.length) headers["anthropic-beta"] = betas.join(",");
       if(round === 0) logDiag("ask", `api ${m} (${r.lane}, effort ${apiEffort}), ${body.tools.length} tools offered (${body.tools.map(t => t.name).filter(n => /open_website|play_music|web_search|web_fetch/.test(n)).join(", ") || "no open/music tools!"})`);
       const res = await fetch("https://api.anthropic.com/v1/messages", { method:"POST", headers, body:JSON.stringify(body), signal });
@@ -5325,6 +5552,7 @@ async function askApi(text, signal, onText){
       }
       const results = [];
       for(const u of uses){
+        if(FINANCE_TOOL.test(u.name)){ financeUntil = Date.now() + 10 * 60e3; maxRounds = 30; }
         const t = tools.find(x => x.name === u.name);
         if(!t){ logDiag("tool", `Claude asked for unknown tool ${u.name}`); results.push({type:"tool_result", tool_use_id:u.id, content:"Error: no such tool", is_error:true}); continue; }
         try{ if(u.name === "whats_important") showOrbTags(); const out = await t.execute(u.input || {}); logDiag("toolres", `${u.name}: ${(typeof out === "string" ? out : out?.blocks ? "[camera picture]" : JSON.stringify(out)).replace(/https?:\/\/\S+/g, "[link]").slice(0, 120)}`); results.push({type:"tool_result", tool_use_id:u.id, content: typeof out === "string" ? out : out?.blocks || JSON.stringify(out)}); }
