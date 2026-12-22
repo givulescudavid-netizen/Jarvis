@@ -835,6 +835,9 @@ console.log("DCF check-up and holdings review");
         const v = [["Ticker", "ACME"], ["Share price", 20], ["Diluted shares (millions)", sh], ["Cash", 100], ["WACC", w], ["Terminal growth", g], ["Total debt", debt], ["Risk-free rate", 0.045], [],
           ["Fiscal year", `${y0 - 1}A`, `${y0}E`, `${y0 + 1}E`, `${y0 + 2}E`], ["Revenue", ...rev], ["EBIT", ...ebit], ["Tax rate", .25, .25, .25, .25], ["D&A", da, da, da, da], ["Capex", -100, -100, -100, -100],
           ["Gross margin", .5, .5, .5, .5], ["Unlevered free cash flow", ...fcf], ["Period", "", 1, 2, 3], ["Implied share price", px]];
+        // a banker-style sheet: cash lands mid-year, and the exit multiple is a price at year end
+        if(id === "MID"){ const sum = fcf.slice(1).reduce((a, x, i) => a + x / 1.1 ** (i + .5), 0), eb = ebit[3] + da, at = (t2, by) => (sum + t2 / 1.1 ** by + 100 - debt) / sh;
+          v[17] = ["Period", "", .5, 1.5, 2.5]; v[18] = ["Period, terminal value", 2.5, 3]; v[19] = ["EBITDA", ...ebit.map(e => e + da)]; v[20] = ["Exit EV/EBITDA multiple", 8]; v[21] = ["Implied share price", at(fcf[3] * (1 + g) / (w - g), 2.5), at(eb * 8, 3)]; }
         const f = v.map(r => [...r]); "BCDE".split("").forEach((c, i) => { f[11][i + 1] = good ? `=${c}11*0.3-${c}14` : `=${c}11*0.3`; });
         return { v, f, px };
       };
@@ -892,6 +895,11 @@ console.log("DCF check-up and holdings review");
   check("changing the DCF means it needs a new check-up", (await p.evaluate(() => JSON.parse(localStorage.getItem("jarvis.myFiles")).find(f => f.id === "BAD").audit)) === undefined);
   const good = await call("dcf_audit", { file_id:"GOOD", risk_free_now:"4.5%" });
   check("check-up: no false alarm when D&A is taken off and the debt is current", !good.findings.some(f => f.level === "serious") && !good.findings.some(f => /D&A (?:is|might)/.test(f.what)), JSON.stringify(good.findings));
+
+  const mid = await call("dcf_audit", { file_id:"MID", risk_free_now:"4.5%" });
+  check("check-up: understands mid-year discounting with a year-end exit multiple", (mid.passed || []).some(x => /rebuilt independently/.test(x)) && mid.value_per_share.exit_multiple !== null, JSON.stringify(mid).slice(0, 500));
+  const midMd = await call("dcf_md_review", { file_id:"MID", my_numbers:{ wacc:"10%" } });
+  check("MD review: same on a mid-year model", midMd.your_value?.exit_multiple === mid.value_per_share.exit_multiple && midMd.your_value.perpetuity === mid.value_per_share.perpetuity, JSON.stringify([midMd.your_value, mid.value_per_share]));
 
   const h = await call("holdings_review", {}), one = x => h.holdings?.find(y => y.holding === x);
   check("holdings: finds the sheet, counts only what's owned, and keeps gold apart", h.holdings?.length === 3 && h.stocks_cad === 4000 && h.everything_cad === 10000 && h.other_assets[0].share_of_everything === "60%", JSON.stringify(h).slice(0, 500));

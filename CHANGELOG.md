@@ -1,5 +1,8 @@
 # Changelog
 
+## 2026.12.21.3 — Jarvis understands banker-style DCFs
+- The check-up and the MD review now read models that count each year's cash in the middle of the year and price the exit multiple at year end, the way investment banks do. Before, they would have reported a mismatch that wasn't there.
+
 ## 2026.12.21.2 — The MD review: Jarvis argues with your assumptions
 - **"Jarvis, MD review on my Wise DCF"** (or "grill me", "argue with me", "challenge my assumptions"). He drops the butler act and becomes a demanding managing director going through your model before committee.
 - **He brings his own numbers.** For growth, margins, terminal growth, WACC and the exit multiple he looks at the company's past, its peers, guidance and what today's price already assumes, commits to his own figure, and shows your value next to his.
