@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026.12.26 — Faster, sharper, and Jarvis does things before you ask
+- **Answers start sooner.** When Jarvis needs several things at once (your calendar, mail and the weather for a briefing), he now fetches them all at the same time instead of one after another. A long first sentence starts playing at its first pause instead of waiting for the full stop.
+- **Warm start.** After a quiet hour, the first answer used to be slow because Claude had to re-read all of Jarvis's instructions. Now Jarvis sends them ahead the moment he hears his name (or while he says hello), so they're ready by the time you finish talking. It doesn't add to the cost.
+- **He knows the moment.** Every question now carries what the dashboard already shows: your next meetings (where, and in how long), unread mail, the weather and reminders due. "What's next?" or "do I need a coat?" get answered straight away, and he can warn you about a meeting in 20 minutes when you ask about something else.
+- **Your usual check, done for you.** Jarvis learns the look-ups you ask for at about the same time most days (say, the market around 9 on weekdays) and does them by himself at that time: "Your usual morning check, sir: …". You can also set one by voice: "Jarvis, every weekday at 7:30 brief me on my calendar." "Stop the calendar one" removes it. They're listed in ⚙ → Learned by Jarvis.
+- **Meeting prep.** Ten minutes before a meeting with other people, instead of only announcing it, Jarvis looks up the latest emails about it and tells you what it's about and anything you owe.
+- **Habits acted on, not offered.** When a habit fits the moment, Jarvis now just does the look-up and tells you, instead of asking "shall I?".
+- **Safe by design.** Anything Jarvis does by himself only looks things up: he never drafts, sends, books, buys or changes anything on his own, and those still need your spoken yes. He only does it when Jarvis is open and you've talked to him in the last 45 minutes, at most 4 times a day. Switch it off in ⚙ → Alerts → "Do things before I ask".
+
 ## 2026.12.21.3 — Jarvis understands banker-style DCFs
 - The check-up and the MD review now read models that count each year's cash in the middle of the year and price the exit multiple at year end, the way investment banks do. Before, they would have reported a mismatch that wasn't there.
 
