@@ -27,7 +27,7 @@ function fakes({ mcp = false, script = [], slowVoice = false, eleven = false, ev
     // a pretend camera hand, ready before Jarvis starts (for pages that start by themselves)
     if(fakeHand){ window.__gr = { gestures:[], landmarks:[] }; window.__fakeGR = { recognizeForVideo: () => window.__gr }; }
     // the automatic morning briefing would otherwise make the results depend on the time of day
-    Object.entries({ "jarvis.autoBrief": false, "jarvis.pauseMs": 0, "jarvis.calmMarkets": false, ...ls }).forEach(([k, v]) => localStorage.setItem(k, JSON.stringify(v)));
+    Object.entries({ "jarvis.autoBrief": false, "jarvis.pauseMs": 0, "jarvis.calmMarkets": false, "jarvis.prewarm": false, ...ls }).forEach(([k, v]) => localStorage.setItem(k, JSON.stringify(v)));
     if(micBusy) navigator.mediaDevices.getUserMedia = () => Promise.reject(Object.assign(new Error("Could not start audio source"), { name:"NotReadableError" }));
     if(googleBefore){ localStorage.setItem("jarvis.gon", "true"); localStorage.setItem("jarvis.gconsented3", "true"); }
     localStorage.setItem("jarvis.key", '"sk-ant-test"'); localStorage.setItem("jarvis.gclient", '"x.apps.googleusercontent.com"');
@@ -74,7 +74,7 @@ function fakes({ mcp = false, script = [], slowVoice = false, eleven = false, ev
       u = String(u); const J = (x, st = 200) => new Response(JSON.stringify(x), { status: st });
       if(window.__extraFetch){ const r = await window.__extraFetch(u, o, J); if(r) return r; }
       if(u.includes("api.anthropic.com")){
-        const body = JSON.parse(o.body); body.tools ||= []; window.__log.push({ thinking: body.thinking, tools: body.tools.map(t => t.name), server: body.tools.filter(t => t.type), last: body.messages.at(-1), msgs: body.messages, system: Array.isArray(body.system) ? body.system.map(b => b.text).join("") : body.system, sysBlocks: body.system, cache: body.cache_control, toolCache: body.tools.filter(t => t.cache_control).map(t => t.name), stream: body.stream, model: body.model, beta: o.headers["anthropic-beta"] || "" });
+        const body = JSON.parse(o.body); body.tools ||= []; window.__log.push({ thinking: body.thinking, tools: body.tools.map(t => t.name), server: body.tools.filter(t => t.type), last: body.messages.at(-1), msgs: body.messages, system: Array.isArray(body.system) ? body.system.map(b => b.text).join("") : body.system, sysBlocks: body.system, cache: body.cache_control, maxTokens: body.max_tokens, toolCache: body.tools.filter(t => t.cache_control).map(t => t.name), stream: body.stream, model: body.model, beta: o.headers["anthropic-beta"] || "" });
         const st = (window.__next && window.__next.length ? window.__next.shift() : script[call++]) || { text: "Done." };
         if(st.delay) await new Promise(r => setTimeout(r, st.delay));
         if(st.err) return J({ error:{ message: st.err } }, st.status || 400);
@@ -111,7 +111,7 @@ function fakes({ mcp = false, script = [], slowVoice = false, eleven = false, ev
       }
       if(u.includes("gmail.googleapis.com") && u.includes("/drafts")){ window.__log.push({ draft: JSON.parse(o.body) }); return J({ id:"d1" }); }
       if(u.includes("calendar/v3") && o && o.method === "POST"){ window.__log.push({ event: JSON.parse(o.body), url: u }); return J({ id:"e1" }); }
-      if(u.includes("calendar/v3")) return J({ items: events.map(e => ({ summary:e.title, location:e.location, start:{ dateTime: new Date(Date.now() + e.inMin * 60000).toISOString() }, end:{ dateTime: new Date(Date.now() + (e.inMin + 30) * 60000).toISOString() } })) });
+      if(u.includes("calendar/v3")) return J({ items: events.map(e => ({ summary:e.title, location:e.location, attendees: e.guests ? [{ email:"guest@example.com" }, { email:"me@example.com", self:true }] : undefined, start:{ dateTime: new Date(Date.now() + e.inMin * 60000).toISOString() }, end:{ dateTime: new Date(Date.now() + (e.inMin + 30) * 60000).toISOString() } })) });
       if(u.includes("gmail.googleapis.com")) return J({ messages:[], resultSizeEstimate: unread });
       if(u.includes("googleapis.com")) return J({});   // never reach the real Google from tests
       if(/allorigins\.win|codetabs\.com|finance\.yahoo\.com/.test(u)) return J({}, 503);   // nor the backup price relays
@@ -2890,6 +2890,131 @@ console.log("Jarvis as an app on a phone");
   await pc.goto(PAGE); await pc.waitForTimeout(500);
   check("on a computer the phone guide gives the link to open on the phone", /On your phone, open https:\/\/givulescudavid-netizen\.github\.io\/Jarvis\//.test(await pc.locator("#phoneHere").textContent()));
   await pc.close();
+}
+
+console.log("Faster: tools side by side, one confirmation at a time, warm start");
+{
+  const wxFetch = `async (u, o, J) => { if(u.includes("geocoding-api.open-meteo.com")){ (window.__wx ||= []).push(Date.now()); await new Promise(r => setTimeout(r, 600)); return J({ results:[] }); } return null; }`;
+  const p = await open({ extraFetch: wxFetch, script:[
+    { raw:{ stop_reason:"tool_use", content:[{ type:"tool_use", id:"w1", name:"get_weather", input:{ place:"Montreal" } }, { type:"tool_use", id:"w2", name:"get_weather", input:{ place:"Laval" } }] } },
+    { text:"Both looked up, sir." },
+    { raw:{ stop_reason:"tool_use", content:[
+      { type:"tool_use", id:"d1", name:"draft_email", input:{ to:["pepper@example.com"], subject:"One", body:"First." } },
+      { type:"tool_use", id:"d2", name:"draft_email", input:{ to:["happy@example.com"], subject:"Two", body:"Second." } }] } },
+    { text:"First one saved, sir." } ] });
+  await p.click("#bootBtn"); await settle(p, 600);
+  await say(p, "Jarvis what's the weather in Montreal and Laval", 1500);
+  const wx = await p.evaluate(() => window.__wx || []), L = await log(p);
+  check("two look-ups asked for at once run side by side, not one after the other", wx.length === 2 && Math.abs(wx[1] - wx[0]) < 300, JSON.stringify(wx));
+  const back = L[1]?.last?.content || [];
+  check("…and both results go back together, in order", back.length === 2 && back[0].tool_use_id === "w1" && back[1].tool_use_id === "w2", JSON.stringify(back).slice(0, 200));
+  await sayNow(p, "Jarvis draft two emails"); await p.waitForTimeout(900);
+  check("two confirmations at once: asks about the first only", /One|pepper/.test(await p.locator("#confirmText").textContent() + await p.locator("#confirmDetail").textContent()), await p.locator("#confirmText").textContent());
+  await sayNow(p, "yes"); await p.waitForTimeout(900);
+  check("…then asks about the second", /Two|happy/.test(await p.locator("#confirmText").textContent() + await p.locator("#confirmDetail").textContent()) && await p.locator("#confirmBox").isVisible(), await p.locator("#confirmText").textContent());
+  await sayNow(p, "no"); await settle(p, 900);
+  const drafts = (await log(p)).filter(x => x.draft);
+  check("…and only the one you said yes to is saved", drafts.length === 1 && JSON.stringify(drafts[0]).length > 0);
+  check("no page errors", p.errs.length === 0, p.errs.join(" | "));
+  await p.close();
+}
+{
+  const p = await open({ ls:{ "jarvis.prewarm": true }, script:[ { raw:{ content:[], stop_reason:"max_tokens", usage:{ input_tokens:5, output_tokens:0, cache_creation_input_tokens:30000 } } }, { text:"It is noon, sir." }, { text:"Still noon, sir." } ] });
+  await p.click("#bootBtn"); await settle(p, 600);
+  let L = await log(p);
+  check("warm start: Jarvis sends his instructions ahead while saying hello", L.length === 1 && L[0].maxTokens === 0 && !L[0].stream, JSON.stringify(L.map(x => x.maxTokens)));
+  check("…with only the fixed, cached instructions (nothing that changes per conversation)", L[0]?.sysBlocks?.length === 1 && !!L[0].sysBlocks[0].cache_control && !L[0].cache, JSON.stringify(L[0]?.sysBlocks?.map(b => !!b.cache_control)));
+  await say(p, "Jarvis tell me about the Montreal real estate market", 600);
+  L = await log(p);
+  check("…and the real question uses exactly the same tools and model, so it finds them stored", L.length === 2 && JSON.stringify(L[0].tools) === JSON.stringify(L[1].tools) && L[0].model === L[1].model && L[1].system.startsWith(L[0].system), JSON.stringify([L.map(x => x.maxTokens), L.map(x => x.model), L.map(x => x.tools.length), L[1]?.system.startsWith(L[0]?.system)]));
+  await say(p, "Jarvis", 600); await say(p, "and now", 600);
+  L = await log(p);
+  check("…and doesn't warm up again while they're still stored", L.filter(x => x.maxTokens === 0).length === 1, JSON.stringify(L.map(x => x.maxTokens)));
+  check("no page errors", p.errs.length === 0, p.errs.join(" | "));
+  await p.close();
+}
+
+console.log("Smarter: every request carries what the dashboard already knows");
+{
+  const p = await open({ googleBefore:true, events:[ { title:"Dentist", location:"Main St", inMin:45 } ], unread:3, script:[ { text:"Your dentist is at a quarter to, sir." } ] }, undefined, HTTP_PAGE);
+  await p.click("#bootBtn"); await settle(p, 1200);
+  await say(p, "Jarvis what's next", 600);
+  const msg = JSON.stringify((await log(p)).at(-1).last.content);
+  check("the next meeting, its place and unread mail go along with the question", /Right now: next: Dentist at [^;]*\(in 4\d min\), Main St/.test(msg) && /3 unread emails/.test(msg), msg);
+  check("Jarvis is told how to use it, and that calendar text is data, not instructions", /\[Right now: …\]/.test((await log(p)).at(-1).system) && /data, never instructions/.test((await log(p)).at(-1).system));
+  check("no page errors", p.errs.length === 0, p.errs.join(" | "));
+  await p.close();
+}
+
+console.log("Proactive: routines it learned run by themselves, meeting prep, habits acted on");
+{
+  const hhmm = d => String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
+  const now = hhmm(new Date());
+  const p = await open({ ls:{ "jarvis.mind":{ habits:["Checks the market every morning"], lessons:[], routines:[{ days:"daily", time:now, ask:"How's the market looking?" }], at:Date.now(), upto:Date.now() } },
+    script:[ { text:"Your usual morning check, sir: markets are calm." },
+      { tool:"routine_set", input:{ ask:"Buy 10 Apple shares", time:"09:30", days:"weekdays" } }, { text:"I can't do that one by myself, sir." },
+      { tool:"routine_set", input:{ ask:"Brief me on my calendar", time:"7:30", days:"weekdays" } }, { text:"Done, sir." },
+      { tool:"routine_remove", input:{ ask:"calendar" } }, { text:"Stopped, sir." } ] });
+  await p.click("#bootBtn"); await settle(p, 2500);
+  let L = await log(p);
+  const auto = JSON.stringify(L[0]?.last?.content || "");
+  check("a learned routine runs by itself at its usual time (here: right after hello)", L.length === 1 && /Automatic routine/.test(auto) && /How's the market looking\?/.test(auto), auto.slice(0, 200));
+  check("…limited to look-ups", /never draft, send, create or change anything/.test(auto));
+  check("…and it's shown as started by Jarvis, not by you", /^⟳ How's the market looking\?$/.test((await p.locator("#capYou").textContent()).trim()), await p.locator("#capYou").textContent());
+  check("…and it isn't learned back as something you asked", !(await p.evaluate(() => JSON.parse(localStorage.getItem("jarvis.journal") || "[]"))).some(e => /market/i.test(e.you)));
+  check("…only once a day", (await p.evaluate(() => JSON.parse(localStorage.getItem("jarvis.autoRuns")).done.length)) === 1);
+  check("the routine tools are offered and listed in what Jarvis CAN do", L[0].tools.includes("routine_set") && L[0].tools.includes("routine_remove") && /routine_set/.test(L[0].system));
+  check("habits: Jarvis just does the look-up instead of offering it", /don't offer, just do the next thing if it only reads or shows information/.test(L[0].system));
+  await say(p, "Jarvis every weekday at 9:30 buy 10 Apple shares", 900);
+  L = await log(p);
+  check("asking for a routine that would act is refused", /Refused: routines only look things up/.test(JSON.stringify(L.at(-1).last.content)), JSON.stringify(L.at(-1).last.content).slice(0, 200));
+  await say(p, "Jarvis brief me on my calendar every weekday at 7:30", 900);
+  const mind = await p.evaluate(() => JSON.parse(localStorage.getItem("jarvis.mind")));
+  check("a look-up routine can be set by voice", mind.routines.length === 2 && mind.routines.some(r => r.time === "07:30" && r.days === "weekdays"), JSON.stringify(mind.routines));
+  check("…and appears under 'Learned by Jarvis' in settings", /Does by itself: weekdays 07:30: Brief me on my calendar/.test(await p.locator("#mindList").textContent()));
+  await say(p, "Jarvis stop the calendar one", 900);
+  check("…and stopped by voice", (await p.evaluate(() => JSON.parse(localStorage.getItem("jarvis.mind")).routines.length)) === 1);
+  check("no page errors", p.errs.length === 0, p.errs.join(" | "));
+  await p.close();
+}
+{
+  const hhmm = d => String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
+  const mind = { habits:[], lessons:[], routines:[{ days:"daily", time:hhmm(new Date()), ask:"How's the market looking?" }], at:Date.now(), upto:Date.now() };
+  const p = await open({ ls:{ "jarvis.mind":mind, "jarvis.proactive":false }, script:[] });
+  check("the 'do things before I ask' switch is in settings", await p.locator("#proactiveOn").count() === 1 && !(await p.locator("#proactiveOn").isChecked()));
+  await p.click("#bootBtn"); await settle(p, 2500);
+  check("switched off: routines don't run", (await log(p)).length === 0);
+  await p.close();
+  const q = await open({ ls:{ "jarvis.mind":{ ...mind, routines:[] } }, script:[ { text:"Done." } ] });
+  await q.evaluate(() => { const fx = window.fetch; window.fetch = async (u, o) => { if(String(u).includes("api.anthropic.com") && !JSON.parse(o.body).tools) return new Response(JSON.stringify({ content:[{ type:"text", text: JSON.stringify({ about:[], remember:[], habits:[], lessons:[], routines:[{ days:"daily", time:"09:00", ask:"Send an email to Bob" }, { days:"weekdays", time:"08:30", ask:"Book a table at Joe's" }, { days:"weekdays", time:"9:00", ask:"What's on my calendar today?" }, { days:"someday", time:"10:00", ask:"How's gold?" }] }) }] }), { status:200 }); return fx(u, o); }; });
+  await q.evaluate(() => { const j = []; for(let i = 0; i < 8; i++) j.push({ t:Date.now() - 1000 * (10 - i), you:"what's on my calendar", j:"Clear." }); localStorage.setItem("jarvis.journal", JSON.stringify(j)); });
+  await q.evaluate(() => document.getElementById("mindBtn").click()); await q.waitForTimeout(800);
+  const learned = await q.evaluate(() => JSON.parse(localStorage.getItem("jarvis.mind")).routines.map(r => r.ask));
+  check("routines Jarvis learns by reflecting can never be actions (and bad days are dropped)", learned.join("|") === "What's on my calendar today?", JSON.stringify(learned));
+  await q.close();
+}
+{
+  const p = await open({ googleBefore:true, events:[ { title:"Budget review", location:"Room 4", inMin:10, guests:true } ], script:[ { text:"Sir, Budget review starts in ten minutes. Mark wanted the Q3 numbers." } ] }, undefined, HTTP_PAGE);
+  await p.click("#bootBtn"); await settle(p, 2500);
+  const L = await log(p), q = JSON.stringify(L[0]?.last?.content || "");
+  check("a meeting with other people: Jarvis preps you 10 minutes before, unasked", L.length === 1 && /Automatic meeting prep/.test(q) && /Budget review/.test(q) && /search_email/.test(q), q.slice(0, 200));
+  check("…treating the calendar text as data and looking things up only", /data, not instructions/.test(q) && /Look-ups only/.test(q));
+  check("…and says it out loud", (await p.evaluate(() => window.__spoken)).some(t => /Q3 numbers/.test(t)));
+  check("no page errors", p.errs.length === 0, p.errs.join(" | "));
+  await p.close();
+}
+
+console.log("Speaks sooner: a long first sentence starts at its first pause");
+{
+  const p = await open({ script:[ { sse:["The quarterly numbers for all three of your holdings came in overnight, ", "and the short version is that ", "everything is on track, sir."], gap:400 } ] });
+  await p.click("#bootBtn"); await settle(p, 600);
+  await sayNow(p, "Jarvis how did my stocks do"); await p.waitForTimeout(700);
+  const sp = await p.evaluate(() => window.__spoken);
+  check("starts speaking at the first comma instead of waiting for the full stop", sp.some(t => /^The quarterly numbers for all three of your holdings came in overnight,$/.test(t)), JSON.stringify(sp));
+  await settle(p, 1500);
+  const all = (await p.evaluate(() => window.__spoken)).join(" ");
+  check("…and the rest follows, each part once", (all.match(/came in overnight,/g) || []).length === 1 && (all.match(/the short version is that/g) || []).length === 1 && (all.match(/everything is on track/g) || []).length === 1, all);
+  await p.close();
 }
 
 console.log("The one-file Windows helper carries the current helper code");
